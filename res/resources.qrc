@@ -12,6 +12,8 @@
         <file>interfaces/dock/DockMetrics.qml</file>
         <file>interfaces/dock/DockIcon.qml</file>
         <file>interfaces/dock/DockItemArea.qml</file>
+        <file>interfaces/dock/DockShadow.qml</file>
+        <file>interfaces/dock/DockShadowFallback.qml</file>
         <file>interfaces/dock/DockTip.qml</file>
         <file>interfaces/dock/ChoiceMenuItem.qml</file>
         <file>interfaces/dock/DockMenu.qml</file>

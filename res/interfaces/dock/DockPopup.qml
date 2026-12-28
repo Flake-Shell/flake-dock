@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
-import QtQuick.Effects
+import FlakeDock
 
 // Floating Material Design 3 popup window positioned above a dock item.
 Window {
@@ -62,7 +62,7 @@ Window {
   onWidthChanged: if (visible) place()
   onHeightChanged: if (visible) place()
 
-  RectangularShadow {
+  DockShadow {
     anchors.fill: card
     radius: root.cornerRadius
     offset.y: 3

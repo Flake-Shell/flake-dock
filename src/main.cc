@@ -213,6 +213,13 @@ int main(int argc, char* argv[]) {
   auto* tasks = new dock::TaskModel(settings, tracker, &app);
   dock::WindowThumbnail::SetTracker(tracker);
   qmlRegisterType<dock::WindowThumbnail>("FlakeDock", 1, 0, "WindowThumbnail");
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+  const QUrl shadow(QStringLiteral("qrc:/ui/interfaces/dock/DockShadow.qml"));
+#else
+  const QUrl shadow(
+    QStringLiteral("qrc:/ui/interfaces/dock/DockShadowFallback.qml"));
+#endif
+  qmlRegisterType(shadow, "FlakeDock", 1, 0, "DockShadow");
 
   QQmlApplicationEngine engine;
   engine.addImageProvider("icon", new panel::utils::XdgIconHandler());

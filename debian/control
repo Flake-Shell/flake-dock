@@ -19,23 +19,27 @@ Build-Depends: debhelper-compat (= 13),
  qt6-tools-dev,
  libkf6service-dev,
  extra-cmake-modules,
- liblayershellqtinterface-dev (>= 6) | qt6-wayland-private-dev (>= 6.9),
+ liblayershellqtinterface-dev (>= 6),
  libglib2.0-dev,
  libpulse-dev,
- libxcb1-dev
+ libxcb1-dev,
+ libxcb-composite0-dev
 Standards-Version: 4.6.2
 Homepage: https://github.com/Flake-Shell/flake-dock
 Rules-Requires-Root: no
 
-Package: husky-panel
+Package: flake-dock
 Architecture: any
 Depends: ${shlibs:Depends},
  ${misc:Depends},
  qt6-wayland,
+ qml6-module-qtqml,
  qml6-module-qtquick,
  qml6-module-qtquick-controls,
  qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-effects,
  qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
  qml6-module-qtquick-templates,
  qml6-module-qtquick-window,
  libkf6service-bin

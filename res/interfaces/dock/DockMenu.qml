@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
-import QtQuick.Effects
+import FlakeDock
 import QtQuick.Templates as T
 
 // Material Design 3 popup menu for flake-dock.
@@ -165,7 +165,7 @@ T.Menu {
     implicitWidth: MenuLook.minimumWidth + 2 * control.shadowMargin
     implicitHeight: 20 + 2 * control.shadowMargin
 
-    RectangularShadow {
+    DockShadow {
       visible: control.shadowMargin > 0
       anchors.fill: panel
       radius: control.radius

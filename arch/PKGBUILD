@@ -1,6 +1,6 @@
 # Maintainer: CharOfString <root@charofstring.cc>
 
-pkgname=husky-panel
+pkgname=flake-dock
 pkgver=1.1.0
 pkgrel=1
 pkgdesc="Dock for FlakeShell"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
-import QtQuick.Effects
+import FlakeDock
 
 // Material Design 3 floating dock showing only windows/apps and their previews.
 Window {
@@ -271,7 +271,7 @@ Window {
   }
 
   // Elevation shadow (MD3 level 3) beneath the floating pill.
-  RectangularShadow {
+  DockShadow {
     visible: shownPanel.visible
     x: shownPanel.x
     y: shownPanel.y

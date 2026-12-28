@@ -43,7 +43,7 @@ bold() {
 
 # ======================== Variables ========================
 
-APP_NAME="husky-panel"
+APP_NAME="flake-dock"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
@@ -68,7 +68,7 @@ done
 
 # ======================== Banner ========================
 
-bold "HuskyPanel DEB Build Helper"
+bold "Flake Dock DEB Build Helper"
 echo "==========================="
 log "info" "App: ${APP_NAME}  Version: ${APP_VERSION}"
 if $DO_BUILD; then

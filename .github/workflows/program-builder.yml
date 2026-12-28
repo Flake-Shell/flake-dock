@@ -42,7 +42,7 @@ jobs:
       # Package managers ignore a new release that carries an old version.
       - name: Compare the versions of the packages
         run: |
-          # 1.0.0-flake2 in debian/changelog is 1.0.0-2 for Fedora and Arch Linux.
+          # 1.0.0-flake2 in debian/changelog is 1.0.0-2 for Arch Linux.
           numeric() { sed -E 's/-[a-z]*([0-9]+)$/-\1/' <<< "$1"; }
 
           deb=$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' debian/changelog)
@@ -90,9 +90,7 @@ jobs:
       # Package names differ between Debian 13 and Ubuntu 26.04. debian/control
       # lists alternatives where needed, so it is the only place to maintain.
       - name: Install build dependencies
-        run: |
-          apt-get build-dep -y --no-install-recommends ./
-          ./scripts/install_bazelisk.sh
+        run: apt-get build-dep -y --no-install-recommends ./
 
       - name: Build package
         env:
@@ -102,11 +100,11 @@ jobs:
           sed -i "1s/)/${SUFFIX})/" debian/changelog
           dpkg-buildpackage -us -uc -b
           mkdir -p dist
-          mv ../husky-panel_*.deb dist/
+          mv ../flake-dock_*.deb dist/
 
       - uses: actions/upload-artifact@v7
         with:
-          name: husky-panel-${{ matrix.distro }}-${{ matrix.arch }}
+          name: flake-dock-${{ matrix.distro }}-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -144,11 +142,11 @@ jobs:
             env HOME=/home/builder PKGEXT=.pkg.tar.zst \
             makepkg --syncdeps --cleanbuild --noconfirm)
           mkdir -p dist
-          mv arch/husky-panel-[0-9]*.pkg.tar.zst dist/
+          mv arch/flake-dock-[0-9]*.pkg.tar.zst dist/
 
       - uses: actions/upload-artifact@v7
         with:
-          name: husky-panel-archlinux-${{ matrix.arch }}
+          name: flake-dock-archlinux-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -167,15 +165,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [debian-13, ubuntu-26.04, fedora-45, archlinux]
+        distro: [debian-13, ubuntu-26.04, archlinux]
         arch: [amd64, aarch64]
         include:
           - distro: debian-13
             image: debian:trixie
           - distro: ubuntu-26.04
             image: ubuntu:26.04
-          - distro: fedora-45
-            image: fedora:45
           - distro: archlinux
             arch: amd64
             image: archlinux:latest
@@ -193,11 +189,11 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: husky-panel-${{ matrix.distro }}-${{ matrix.arch }}
+          name: flake-dock-${{ matrix.distro }}-${{ matrix.arch }}
           path: dist
 
       - name: Install and start the panel
-        run: ./scripts/verify_package.sh dist/husky-panel[-_][0-9]*
+        run: ./scripts/verify_package.sh dist/flake-dock[-_][0-9]*
 
   # ======================== Release ========================
 
@@ -212,7 +208,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: husky-panel-*
+          pattern: flake-dock-*
           path: dist
           merge-multiple: true
 
@@ -261,7 +257,7 @@ jobs:
         run: |
           # Debug symbols are never published, whatever the jobs above built.
           find dist -type f \( -name '*-dbgsym_*' -o -name '*-debuginfo-*' \
-            -o -name '*-debugsource-*' -o -name 'husky-panel-debug-*' \) -print -delete
+            -o -name '*-debugsource-*' -o -name 'flake-dock-debug-*' \) -print -delete
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
 
           if body=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body 2> /dev/null); then

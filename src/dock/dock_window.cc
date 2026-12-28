@@ -24,6 +24,15 @@
 namespace dock {
 namespace {
 
+// Older LayerShellQt, such as 6.3 on Debian 13, always takes the window's size.
+template <typename Layer>
+auto SetDesiredSize(Layer* layer, const QSize& size, int)
+    -> decltype(layer->setDesiredSize(size)) {
+  layer->setDesiredSize(size);
+}
+template <typename Layer>
+void SetDesiredSize(Layer*, const QSize&, long) {}  // NOLINT(runtime/int)
+
 xcb_atom_t Atom(xcb_connection_t* conn, const char* name) {
   xcb_intern_atom_reply_t* reply = xcb_intern_atom_reply(conn,
     xcb_intern_atom(conn, 0, static_cast<uint16_t>(std::strlen(name)), name),
@@ -183,7 +192,7 @@ void DockWindow::PlaceOnWayland() {
   layer->setAnchors(LayerShellQt::Window::AnchorBottom);
   // The very screen edge, even where another panel reserves it.
   layer->setExclusiveZone(-1);
-  layer->setDesiredSize(size_);
+  SetDesiredSize(layer, size_, 0);
 
   // The compositor places the surface, but Qt still believes it is at the
   // top left of the screen and puts popups (tips, menus, previews) relative
