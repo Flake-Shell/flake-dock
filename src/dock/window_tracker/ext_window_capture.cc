@@ -142,7 +142,7 @@ ShmBuffer* TakeBuffer(wl_shm* shm, int width, int height, uint32_t format) {
   buffer->format = format;
   const int stride = width * 4;
   buffer->size = static_cast<size_t>(stride) * height;
-  const int fd = memfd_create("gxde-dock-capture", MFD_CLOEXEC);
+  const int fd = memfd_create("flake-dock-capture", MFD_CLOEXEC);
   if (fd < 0) {
     delete buffer;
     return nullptr;

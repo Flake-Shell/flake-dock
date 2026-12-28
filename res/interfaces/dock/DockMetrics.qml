@@ -2,113 +2,100 @@
 
 import QtQuick
 
-// Every size and colour of the dock, derived from the icon size and the mode
-// the way the original gxde-dock derives them.
+// Material Design 3 tokens and metrics for flake-dock.
+// Derived from the MD3 Floating Toolbar, Tooltip, Menu, and Shape scales.
 QtObject {
-  required property bool fashion
   required property int iconSize
   required property real opacity
 
-  // The original's plugins: the setting each keeps its switch in, and
-  // whether it is on when the setting is not there. Others are on unless
-  // turned off with "enable".
-  readonly property var pluginSwitches: ({
-    "trash": { key: "enable", on: false },
-    "system-monitor": { key: "enable", on: false },
-    "sys_monitor": { key: "disabled", on: true },
-    "shutdown": { key: "enable", on: false },
-    "permission-monitor": { key: "disabled", on: true },
-    "onboard": { key: "enable", on: false },
-    "grand-search": { key: "disabled", on: true },
-  })
+  // Theme shortcut: colors come from the dynamic Material 3 palette.
+  readonly property bool dark: Md3Theme.is_dark // qmllint disable unqualified
 
-  // Whether a plugin is on, as the original dock keeps it.
-  function pluginOn(name) {
-    const settings = PluginSettings.settings[name] // qmllint disable unqualified
-    const sw = pluginSwitches[name] || { key: "enable", on: true }
-    const value = settings ? settings[sw.key] : undefined
-    if (value === undefined)
-      return sw.on
-    return sw.key === "disabled" ? value !== true : value === true
-  }
+  // Size metrics centered on MD3's 64dp floating toolbar height for medium icons.
+  readonly property int dockHeight: iconSize <= 30 ? 54 : (iconSize <= 36 ? 64 : 76)
+  readonly property int appIconSize: iconSize
+  readonly property int itemPaddingV: 6
+  readonly property int itemSize: dockHeight - 2 * itemPaddingV
+  readonly property int itemWidth: itemSize + 4
+  readonly property int itemSpacing: 4
+  readonly property int containerPaddingH: 10
+  // External space separating the floating dock from the bottom screen edge.
+  readonly property int dockBottomMargin: 10
+  // Room around the floating panel inside the window for elevation shadow.
+  readonly property int shadowRoom: 14
+  readonly property int dockScreenPadding: 24
 
-  function setPluginOn(name, on) {
-    const sw = pluginSwitches[name] || { key: "enable", on: true }
-    PluginSettings.setValue(name, sw.key, sw.key === "disabled" ? !on : on) // qmllint disable unqualified
-  }
+  // MD3 shape scale tokens (corner-radius-scale.md).
+  readonly property int cornerSmall: 8
+  readonly property int cornerMedium: 12
+  readonly property int cornerLarge: 16
+  readonly property int cornerLargeIncreased: 20
+  readonly property int cornerExtraLarge: 28
+  // Full/pill container for floating toolbar style dock.
+  readonly property int dockRadius: Math.min(cornerExtraLarge, Math.round(dockHeight / 2))
+  // Optical roundness: outer radius - padding = inner radius.
+  readonly property int itemRadius: Math.max(cornerMedium, dockRadius - itemPaddingV)
 
-  // Item cells. Efficient: a wide 1.2x-tall cell; fashion: a taller,
-  // nearly square cell.
-  readonly property int itemHeight: Math.round(iconSize * (fashion ? 1.5 : 1.2))
-  readonly property int itemWidth: Math.round(itemHeight * (fashion ? 1.1 : 1.4))
-  readonly property int appIconSize: Math.round(Math.min(itemWidth, itemHeight)
-                                                * (fashion ? 0.8 : 0.7))
-  readonly property int launcherIconSize: Math.round(Math.min(itemWidth, itemHeight)
-                                                     * (fashion ? 0.8 : 0.7))
-  // Tray and system items of the efficient mode.
-  readonly property int trayCellSize: 26
-  readonly property int trayIconSize: 16
-  // The container of the efficient mode's hidden tray icons: its arrow
-  // item, and the cells of the icons in its popup.
-  readonly property int containerWidth: 24
-  readonly property int containerCellSize: 30
-  // Fashion mode's tray: icons on plates of 0.6 of an item, this far apart.
-  readonly property int fashionTrayCell: Math.round(Math.min(itemWidth, itemHeight) * 0.6)
-  readonly property int fashionTraySpacing: 10
-  readonly property int fashionTrayFoldDuration: 300
-  readonly property int showDesktopWidth: 10
+  // MD3 tonal color roles (color/roles.md).
+  readonly property real surfaceAlpha: Math.max(0.86, opacity)
+  readonly property color containerColor: Qt.alpha(Md3Theme.surface_container, surfaceAlpha) // qmllint disable unqualified
+  readonly property color containerBorder: Qt.alpha(Md3Theme.outline_variant, dark ? 0.55 : 0.7) // qmllint disable unqualified
+  readonly property color shadowColor: Qt.alpha(Md3Theme.shadow, dark ? 0.48 : 0.20) // qmllint disable unqualified
 
-  // Fashion mode leaves this much of the screen free on both sides.
-  readonly property int fashionScreenPadding: 30
-  readonly property int fashionRadius: 5
-  // Space between the panel border and the first and last item.
-  readonly property int panelMargin: 1
+  readonly property color activeFill: Md3Theme.secondary_container // qmllint disable unqualified
+  readonly property color activeOnColor: Md3Theme.secondary_container_fg // qmllint disable unqualified
+  readonly property color indicatorActive: Md3Theme.primary // qmllint disable unqualified
+  readonly property color indicatorRunning: Md3Theme.surface_variant_fg // qmllint disable unqualified
+  readonly property color attentionFill: Md3Theme.tertiary_container // qmllint disable unqualified
+  readonly property color attentionIndicator: Md3Theme.error // qmllint disable unqualified
 
-  // Panel: black, as translucent as the system opacity says.
-  readonly property color panelColor: Qt.rgba(0, 0, 0, opacity)
+  readonly property color hoverStateLayer: Md3Theme.state_layer_hover // qmllint disable unqualified
+  readonly property color pressedStateLayer: Md3Theme.state_layer_pressed // qmllint disable unqualified
+  readonly property color activeHoverLayer: Qt.alpha(Md3Theme.secondary_container_fg, 0.08) // qmllint disable unqualified
+  readonly property color activePressedLayer: Qt.alpha(Md3Theme.secondary_container_fg, 0.12) // qmllint disable unqualified
 
-  readonly property color accent: "#2ca7f8"
-  readonly property color activeFill: Qt.rgba(44 / 255, 167 / 255, 248 / 255, 0.3)
-  readonly property color runningFill: Qt.rgba(1, 1, 1, 0.2)
-  readonly property color attentionFill: Qt.rgba(241 / 255, 138 / 255, 46 / 255, 0.8)
-  readonly property int activeLineWidth: itemHeight > 50 ? 4 : 2
+  readonly property color textColor: Md3Theme.surface_fg // qmllint disable unqualified
+  readonly property color textVariantColor: Md3Theme.surface_variant_fg // qmllint disable unqualified
 
-  readonly property color pluginHoverFill: Qt.rgba(1, 1, 1, 0.1)
-  readonly property color text: "white"
+  // Popups (window preview cards).
+  readonly property color popupColor: Qt.alpha(Md3Theme.surface_container_high, 0.96) // qmllint disable unqualified
+  readonly property color popupBorder: Qt.alpha(Md3Theme.outline_variant, dark ? 0.65 : 0.8) // qmllint disable unqualified
+  readonly property int popupPadding: 12
+  readonly property int popupRadius: cornerLargeIncreased
+  // Optical roundness for nested preview cards: 20 - 12 = 8.
+  readonly property int previewCardRadius: Math.max(cornerSmall, popupRadius - popupPadding)
 
-  // Hover tips and popups.
-  readonly property color popupColor: Qt.rgba(36 / 255, 36 / 255, 36 / 255, 220 / 255)
-  readonly property color popupBorder: Qt.rgba(1, 1, 1, 0.05)
-  // Hovering an item this long opens its tip or window preview. Moving on
-  // to the next item while one is open switches at once.
-  readonly property int tipDelay: 500
+  // Plain tooltips use inverse surface roles in MD3.
+  readonly property color tipColor: Md3Theme.inverse_surface // qmllint disable unqualified
+  readonly property color tipTextColor: Md3Theme.inverse_on_surface // qmllint disable unqualified
+
+  // MD3 motion duration tokens (easing-and-duration/tokens-specs.md).
+  readonly property int durationShort3: 150
+  readonly property int durationShort4: 200
+  readonly property int durationMedium1: 250
+  readonly property int durationMedium2: 300
+
+  // Popup & preview timing.
+  readonly property int tipDelay: 450
   readonly property int tipSwitchDelay: 50
-  // A preview stays this long after the pointer left it, to reach it.
-  readonly property int previewHideDelay: 300
+  readonly property int previewHideDelay: 280
 
-  // Window previews: one card a window.
-  readonly property int previewCardWidth: 200
-  readonly property int previewCardHeight: 130
-  // A card without a picture of the window, a title only.
-  readonly property int previewRowHeight: 30
-  readonly property int previewCardInset: 8
+  // Window preview card dimensions.
+  readonly property int previewCardWidth: 224
+  readonly property int previewCardHeight: 152
+  readonly property int previewRowHeight: 38
+  readonly property int previewTitleHeight: 28
+  readonly property int previewSpacing: 10
 
-  // Dragging an app: how far the pointer moves before the drag starts, and
-  // how far above the dock, in dock heights, a drop takes the app off it.
-  readonly property int dragThreshold: 20
-  readonly property real dragRemoveDistance: 3
-  readonly property int dragAnimationDuration: 300
+  // Dragging an app.
+  readonly property int dragThreshold: 18
+  readonly property real dragRemoveDistance: 2.5
+  readonly property int dragAnimationDuration: durationMedium1
 
-  // True while one of the dock's menus is open: no tips meanwhile.
+  // Interaction state.
   property bool menuOpen: false
-  // The key of the app being dragged, empty when none is.
   property string draggedKey: ""
-  // The service of the tray icon being dragged, empty when none is.
-  property string trayDragged: ""
-  // No tips or previews while an app or a tray icon is dragged.
-  readonly property bool dragging: draggedKey !== "" || trayDragged !== ""
-  // The tip or preview on screen. Only one is open at a time.
+  readonly property bool dragging: draggedKey !== ""
   property var openPopup: null
-  // When the last tip or preview closed, for switching between items.
   property real popupClosedAt: 0
 }

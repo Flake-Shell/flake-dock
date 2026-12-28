@@ -3,20 +3,23 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The round close button on a window preview card.
+// MD3 circular close icon button for window preview cards.
 Item {
   id: root
 
   signal clicked()
 
-  implicitWidth: 24
-  implicitHeight: 24
+  implicitWidth: 22
+  implicitHeight: 22
 
   Rectangle {
     anchors.fill: parent
     radius: width / 2
-    color: Qt.rgba(70 / 255, 70 / 255, 70 / 255,
-                   area.pressed ? 1 : area.containsMouse ? 0.85 : 0.6)
+    color: area.pressed
+      ? Md3Theme.error // qmllint disable unqualified
+      : (area.containsMouse ? Md3Theme.error_container : Md3Theme.surface_container_highest) // qmllint disable unqualified
+
+    Behavior on color { ColorAnimation { duration: 150 } }
   }
 
   Shape {
@@ -24,14 +27,16 @@ Item {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-      strokeColor: Qt.rgba(1, 1, 1, 0.8)
+      strokeColor: area.pressed
+        ? Md3Theme.on_primary // qmllint disable unqualified
+        : (area.containsMouse ? Md3Theme.on_error_container : Md3Theme.surface_fg) // qmllint disable unqualified
       strokeWidth: 1.5
       fillColor: "transparent"
       capStyle: ShapePath.RoundCap
-      startX: 8; startY: 8
-      PathLine { x: 16; y: 16 }
-      PathMove { x: 16; y: 8 }
-      PathLine { x: 8; y: 16 }
+      startX: 7; startY: 7
+      PathLine { x: 15; y: 15 }
+      PathMove { x: 15; y: 7 }
+      PathLine { x: 7; y: 15 }
     }
   }
 

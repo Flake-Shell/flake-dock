@@ -2,23 +2,28 @@
 
 import QtQuick
 
-// The fashion-mode window indicator: a short bar under the icon that fades
-// towards both ends, white for running apps and blue for the active one.
-Item {
+// MD3 pill-shaped running/active/attention window indicator.
+Rectangle {
   id: root
 
+  required property DockMetrics metrics
   property bool active: false
+  property bool attention: false
 
-  implicitWidth: 20
-  implicitHeight: 2
+  width: active ? 18 : (attention ? 10 : 6)
+  height: active ? 3.5 : 3
+  radius: height / 2
+  color: attention ? metrics.attentionIndicator
+       : active ? metrics.indicatorActive
+       : metrics.indicatorRunning
 
-  Rectangle {
-    anchors.fill: parent
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0.0; color: root.active ? Qt.rgba(0.18, 0.66, 0.98, 0.52) : Qt.rgba(1, 1, 1, 0.22) }
-      GradientStop { position: 0.5; color: root.active ? Qt.rgba(0.27, 0.78, 0.99, 0.86) : Qt.rgba(1, 1, 1, 0.59) }
-      GradientStop { position: 1.0; color: root.active ? Qt.rgba(0.18, 0.66, 0.98, 0.52) : Qt.rgba(1, 1, 1, 0.22) }
+  Behavior on width {
+    NumberAnimation {
+      duration: root.metrics.durationShort4
+      easing.type: Easing.OutCubic
     }
+  }
+  Behavior on color {
+    ColorAnimation { duration: root.metrics.durationShort3 }
   }
 }

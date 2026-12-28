@@ -131,16 +131,21 @@ T.MenuItem {
     implicitWidth: MenuLook.minimumWidth
     implicitHeight: 19
 
-    IconImage {
+    // Made only for an item with an icon: an IconImage looks its name up
+    // in every icon theme on disk even when the name is empty, which made
+    // each menu slow to build.
+    Loader {
       x: control.mirrored ? control.width - control.iconCenter - width / 2
                           : control.iconCenter - width / 2
       y: Math.round((parent.height - height) / 2)
       width: 16
       height: 16
-      visible: control.hasIcon
-      name: control.icon.name
-      source: control.icon.source
-      sourceSize: Qt.size(16, 16)
+      active: control.hasIcon
+      sourceComponent: IconImage {
+        name: control.icon.name
+        source: control.icon.source
+        sourceSize: Qt.size(16, 16)
+      }
     }
   }
 }

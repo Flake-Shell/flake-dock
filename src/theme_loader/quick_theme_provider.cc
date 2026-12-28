@@ -17,6 +17,9 @@
 
 #include <memory>
 
+#include <QGuiApplication>
+#include <QStyleHints>
+
 #include "absl/log/log.h"
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
@@ -32,6 +35,10 @@ namespace loader {
 QuickThemeProvider::QuickThemeProvider(QObject* parent) : QObject(parent) {
   LOG(INFO) << absl::StrCat("QuickThemeProvider constructer invoked!!");
   RefreshTheme();
+  if (auto* hints = QGuiApplication::styleHints()) {
+    connect(hints, &QStyleHints::colorSchemeChanged, this,
+      [this](Qt::ColorScheme) { RefreshTheme(); });
+  }
 }
 
 QuickThemeProvider::~QuickThemeProvider() {
@@ -44,6 +51,7 @@ void QuickThemeProvider::RefreshTheme() {
     utils::ColorPaletteWrapper::GetSystemHighlightColor();
   QString highlight_color = highlight_color_raw.name();
   bool is_dark = utils::ColorPaletteWrapper::IsDark();
+  is_dark_ = is_dark;
 
   std::unique_ptr<material_color_utilities::DynamicScheme> scheme_gen =
     utils::ColorPaletteWrapper::GenScheme(
@@ -104,6 +112,26 @@ void QuickThemeProvider::WriteScheme(const
     scheme.GetOnErrorContainer()));
   secondary_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
     scheme.GetSecondary()));
+  on_primary_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetOnPrimary()));
+  on_primary_container_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetOnPrimaryContainer()));
+  tertiary_container_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetTertiaryContainer()));
+  on_tertiary_container_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetOnTertiaryContainer()));
+  outline_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetOutline()));
+  outline_variant_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetOutlineVariant()));
+  surface_container_highest_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetSurfaceContainerHighest()));
+  inverse_surface_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetInverseSurface()));
+  inverse_on_surface_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetInverseOnSurface()));
+  shadow_ = QColor(utils::ColorPaletteWrapper::Argb2Hex(
+    scheme.GetShadow()));
 
   emit SchemeUpdated();
 }
@@ -211,6 +239,50 @@ const QColor QuickThemeProvider::GetOnErrorContainer() {
 
 const QColor QuickThemeProvider::GetSecondary() {
   return secondary_;
+}
+
+const QColor QuickThemeProvider::GetOnPrimary() {
+  return on_primary_;
+}
+
+const QColor QuickThemeProvider::GetOnPrimaryContainer() {
+  return on_primary_container_;
+}
+
+const QColor QuickThemeProvider::GetTertiaryContainer() {
+  return tertiary_container_;
+}
+
+const QColor QuickThemeProvider::GetOnTertiaryContainer() {
+  return on_tertiary_container_;
+}
+
+const QColor QuickThemeProvider::GetOutline() {
+  return outline_;
+}
+
+const QColor QuickThemeProvider::GetOutlineVariant() {
+  return outline_variant_;
+}
+
+const QColor QuickThemeProvider::GetSurfaceContainerHighest() {
+  return surface_container_highest_;
+}
+
+const QColor QuickThemeProvider::GetInverseSurface() {
+  return inverse_surface_;
+}
+
+const QColor QuickThemeProvider::GetInverseOnSurface() {
+  return inverse_on_surface_;
+}
+
+const QColor QuickThemeProvider::GetShadow() {
+  return shadow_;
+}
+
+bool QuickThemeProvider::IsDark() const {
+  return is_dark_;
 }
 
 }  // namespace loader

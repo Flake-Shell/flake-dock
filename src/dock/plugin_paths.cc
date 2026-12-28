@@ -51,7 +51,7 @@ std::unique_ptr<QTemporaryDir> UsePluginsWithoutDtk() {
     runtime = QDir::tempPath();
   }
   auto copy = std::make_unique<QTemporaryDir>(
-    runtime + QStringLiteral("/gxde-dock-plugins-XXXXXX"));
+    runtime + QStringLiteral("/flake-dock-plugins-XXXXXX"));
   if (!copy->isValid()) {
     LOG(WARNING) << "Could not make a plugin folder without DTK.";
     return nullptr;

@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
-import QtQuick.Controls.Gxde as Gx
 
-// One app on the dock. Efficient mode marks running and active apps with a
-// tinted cell, fashion mode with a bar under the icon. Hovering a running
-// app previews its windows; dragging it moves it along the dock, or off the
-// dock when dropped well above it.
+// One app/window entry in the Material Design 3 dock.
 Item {
   id: root
 
@@ -28,75 +24,76 @@ Item {
 
   readonly property bool running: windowCount > 0
   readonly property bool dragged: metrics.draggedKey === key
-  // Where the icon sits, for the drag to start from and return to.
   readonly property alias iconItem: icon
 
-  // The pointer, in global coordinates, while this app is dragged.
   signal dragStarted(point pos)
   signal dragMoved(point pos)
   signal dragEnded(point pos)
 
   implicitWidth: metrics.itemWidth
-  implicitHeight: metrics.itemHeight
+  implicitHeight: metrics.itemSize
 
-  // Efficient mode cell.
   Rectangle {
-    id: cell
-    visible: !root.metrics.fashion && (root.running || root.active)
-             && !root.dragged
+    id: container
     anchors.fill: parent
-    anchors.margins: 1
+    radius: root.metrics.itemRadius
+    visible: !root.dragged
     color: root.active ? root.metrics.activeFill
          : root.attention ? root.metrics.attentionFill
-         : root.metrics.runningFill
+         : "transparent"
 
-    Rectangle {
-      visible: root.active
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      height: root.metrics.activeLineWidth
-      color: root.metrics.accent
-    }
+    Behavior on color { ColorAnimation { duration: root.metrics.durationShort3 } }
   }
 
-  // Fashion mode indicator.
-  RunningIndicator {
-    visible: root.metrics.fashion && root.running && !root.dragged
-    active: root.active
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.bottom: parent.bottom
-    anchors.bottomMargin: 1
+  Rectangle {
+    id: stateLayer
+    anchors.fill: parent
+    radius: root.metrics.itemRadius
+    visible: !root.dragged
+    color: area.pressed
+      ? (root.active ? root.metrics.activePressedLayer : root.metrics.pressedStateLayer)
+      : area.containsMouse
+        ? (root.active ? root.metrics.activeHoverLayer : root.metrics.hoverStateLayer)
+        : "transparent"
+
+    Behavior on color { ColorAnimation { duration: root.metrics.durationShort3 } }
   }
 
   DockIcon {
     id: icon
-    // The dragged icon follows the pointer in a window of its own; its slot
-    // stays empty meanwhile.
     visible: !root.dragged
     anchors.centerIn: parent
+    anchors.verticalCenterOffset: root.running ? -2 : 0
     size: root.metrics.appIconSize
     source: root.iconName
     hovered: area.containsMouse
-
-    // In fashion mode an app that wants attention swings on, a second apart.
+    pressed: area.pressed
     onSwingFinished: attentionSwing.restart()
   }
 
-  // Starting an app with no windows swings its icon once.
+  // MD3 pill indicator beneath running/active/attention icons.
+  RunningIndicator {
+    visible: root.running && !root.dragged
+    active: root.active
+    attention: root.attention
+    metrics: root.metrics
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 3
+  }
+
   onLaunchingChanged: {
     if (launching && !running)
       icon.swing()
   }
-  // As the original dock, it stands still again once a window shows.
   onWindowCountChanged: {
     if (!attention)
       icon.stopSwing()
   }
   onAttentionChanged: {
-    if (attention && metrics.fashion) {
+    if (attention) {
       icon.swing()
-    } else if (!attention) {
+    } else {
       attentionSwing.stop()
       icon.stopSwing()
     }
@@ -104,41 +101,39 @@ Item {
 
   Timer {
     id: attentionSwing
-    interval: 1000
+    interval: 1200
     onTriggered: {
-      if (root.attention && root.metrics.fashion)
+      if (root.attention)
         icon.swing()
     }
   }
 
   DockItemArea {
     id: area
-
     property point pressPos
     property bool dragging: false
 
     anchors.fill: parent
     metrics: root.metrics
-    // Running apps show their windows instead.
     tipText: root.running ? "" : root.name
 
     onLeftClicked: {
-      preview.hidePopup()
+      root.hidePreview()
       root.taskModel.activate(root.index)
     }
     onMiddleClicked: root.taskModel.launch(root.index)
     onRightClicked: {
-      preview.hidePopup()
+      root.hidePreview()
       menu.openAt(area, area.mouseX, area.mouseY)
     }
     onHoverHeld: {
       if (root.running)
-        preview.showPopup()
+        root.showPreview()
     }
 
     onPressed: (mouse) => {
       pressPos = Qt.point(mouse.x, mouse.y)
-      preview.hidePopup()
+      root.hidePreview()
     }
     onPositionChanged: (mouse) => {
       const global = mapToGlobal(mouse.x, mouse.y)
@@ -149,7 +144,7 @@ Item {
       if (!(pressedButtons & Qt.LeftButton))
         return
       const distance = Math.abs(mouse.x - pressPos.x)
-                       + Math.abs(mouse.y - pressPos.y)
+                     + Math.abs(mouse.y - pressPos.y)
       if (distance > root.metrics.dragThreshold) {
         dragging = true
         suppressClick = true
@@ -170,38 +165,49 @@ Item {
     }
   }
 
-  WindowPreview {
-    id: preview
-    metrics: root.metrics
-    target: root
-    windows: root.windows
-    showPictures: root.taskModel.canPreview
-    onActivateWindow: (id) => {
-      hidePopup()
-      root.taskModel.activateWindow(id)
-    }
-    onCloseWindow: (id) => root.taskModel.closeWindow(id)
+  property WindowPreview preview: null
+
+  function showPreview() {
+    if (!preview)
+      preview = previewComponent.createObject(root)
+    preview.showPopup()
   }
 
-  // A preview stays while the pointer is on the item or on the preview, and
-  // a moment after, so the pointer can cross the gap between them.
-  readonly property bool previewHeld: area.containsMouse || preview.hovered
+  function hidePreview() {
+    if (preview)
+      preview.hidePopup()
+  }
+
+  Component {
+    id: previewComponent
+    WindowPreview {
+      metrics: root.metrics
+      target: root
+      windows: root.windows
+      showPictures: root.taskModel.canPreview
+      onActivateWindow: (id) => {
+        hidePopup()
+        root.taskModel.activateWindow(id)
+      }
+      onCloseWindow: (id) => root.taskModel.closeWindow(id)
+    }
+  }
+
+  readonly property bool previewHeld: area.containsMouse || (preview !== null && preview.hovered)
   onPreviewHeldChanged: {
     if (previewHeld)
       previewHideTimer.stop()
-    else if (preview.visible)
+    else if (preview && preview.visible)
       previewHideTimer.restart()
   }
-  onRunningChanged: if (!running) preview.hidePopup()
+  onRunningChanged: if (!running) hidePreview()
 
   Timer {
     id: previewHideTimer
     interval: root.metrics.previewHideDelay
-    onTriggered: preview.hidePopup()
+    onTriggered: root.hidePreview()
   }
 
-  // Files dropped on the app open with it. While they are dragged over a
-  // running app its windows show, so they can be dropped on one of them.
   DropArea {
     anchors.fill: parent
     onEntered: (drag) => {
@@ -209,7 +215,7 @@ Item {
                     && root.taskModel.desktopIdOf(drag.urls[0]) !== ""
       drag.accepted = drag.hasUrls && !isApp && drag.source === null
       if (drag.accepted && root.running)
-        preview.showPopup()
+        root.showPreview()
     }
     onDropped: (drop) => {
       const urls = []

@@ -1,141 +1,153 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
-import GxdeDock
+import QtQuick.Effects
+import FlakeDock
 
-// The windows of an app, shown when its dock item is hovered: a row of
-// live pictures, or a list of titles where windows cannot be captured.
-// Clicking one raises that window.
+// Material Design 3 window preview popup: live thumbnail cards (or title rows
+// when capture is unavailable) inside an elevated surface_container_high card.
 DockPopup {
   id: root
 
-  // The entry's windows: maps of id, title, active and attention.
   property var windows: []
   property bool showPictures: true
 
   signal activateWindow(var id)
   signal closeWindow(var id)
 
-  Item {
-    implicitWidth: cards.implicitWidth
-    implicitHeight: cards.implicitHeight
+  Grid {
+    id: cards
+    columns: root.showPictures ? Math.max(1, root.windows.length) : 1
+    spacing: root.metrics.previewSpacing
 
-    Grid {
-      id: cards
-      // Pictures side by side, titles one under the other.
-      columns: root.showPictures ? Math.max(1, root.windows.length) : 1
+    Repeater {
+      model: root.windows
 
-      Repeater {
-        model: root.windows
+      delegate: Rectangle {
+        id: card
 
-        delegate: Item {
-          id: card
+        required property var modelData
+        readonly property bool hovered: cardHover.hovered
+        readonly property bool isActive: Boolean(modelData.active)
+        readonly property bool isAttention: Boolean(modelData.attention)
 
-          required property var modelData
+        width: root.metrics.previewCardWidth
+        height: root.showPictures ? root.metrics.previewCardHeight
+                                  : root.metrics.previewRowHeight
+        radius: root.metrics.previewCardRadius
+        color: isAttention
+          ? root.metrics.attentionFill
+          : (hovered ? Md3Theme.surface_container_highest : Md3Theme.surface_container) // qmllint disable unqualified
+        border.width: isActive ? 2 : 1
+        border.color: isActive
+          ? root.metrics.indicatorActive
+          : Qt.alpha(Md3Theme.outline_variant, 0.5) // qmllint disable unqualified
+        clip: true
 
-          // Also while the close button has the pointer.
-          readonly property bool hovered: cardHover.hovered
+        Behavior on color { ColorAnimation { duration: root.metrics.durationShort3 } }
+        Behavior on border.color { ColorAnimation { duration: root.metrics.durationShort3 } }
 
-          width: root.metrics.previewCardWidth
-          height: root.showPictures ? root.metrics.previewCardHeight
-                                    : root.metrics.previewRowHeight
+        // Title header bar (for picture cards).
+        Row {
+          id: header
+          visible: root.showPictures
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          height: root.metrics.previewTitleHeight
+          leftPadding: 10
+          rightPadding: close.visible ? 32 : 10
+          spacing: 6
 
-          // A window asking for attention.
-          Rectangle {
-            visible: card.modelData.attention
-            anchors.fill: parent
-            radius: 5
-            color: root.metrics.attentionFill
+          Text {
+            width: Math.max(0, header.width - header.leftPadding - header.rightPadding)
+            anchors.verticalCenter: parent.verticalCenter
+            text: card.modelData.title
+            color: card.isAttention
+              ? Md3Theme.on_tertiary_container // qmllint disable unqualified
+              : (card.isActive ? root.metrics.textColor : root.metrics.textVariantColor)
+            font.pixelSize: 12
+            font.weight: card.isActive ? Font.DemiBold : Font.Medium
+            elide: Text.ElideRight
           }
+        }
 
-          // Hover plate of the picture card.
-          Rectangle {
-            id: plate
-            visible: root.showPictures && card.hovered
-            anchors.fill: parent
-            anchors.margins: root.metrics.previewCardInset
-            radius: 4
-            color: Qt.rgba(1, 1, 1, 0.3)
-          }
+        // Live window thumbnail area.
+        Item {
+          visible: root.showPictures
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: header.bottom
+          anchors.bottom: parent.bottom
+          anchors.leftMargin: 6
+          anchors.rightMargin: 6
+          anchors.bottomMargin: 6
+          clip: true
 
-          // Hover plate of the title row.
           Rectangle {
-            visible: !root.showPictures && card.hovered
             anchors.fill: parent
-            color: Qt.rgba(1, 1, 1, 0.2)
+            radius: Math.max(4, root.metrics.previewCardRadius - 4)
+            color: Md3Theme.surface_container_lowest // qmllint disable unqualified
+            border.width: 1
+            border.color: Qt.alpha(Md3Theme.outline_variant, 0.35) // qmllint disable unqualified
           }
 
           WindowThumbnail {
             id: picture
-            visible: root.showPictures
             anchors.fill: parent
-            anchors.margins: root.metrics.previewCardInset
+            anchors.margins: 2
             windowId: card.modelData.id
           }
 
-          // No picture yet: the title stands in for it.
           Text {
-            visible: !root.showPictures || !picture.hasImage
+            visible: !picture.hasImage
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: close.width + 10
+            anchors.margins: 8
+            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: root.showPictures ? Text.AlignHCenter
-                                                   : Text.AlignLeft
             text: card.modelData.title
-            color: root.metrics.text
+            color: root.metrics.textVariantColor
+            font.pixelSize: 12
             elide: Text.ElideRight
           }
+        }
 
-          // The title over the hovered picture.
-          Item {
-            visible: root.showPictures && card.hovered && picture.hasImage
-            anchors.left: plate.left
-            anchors.right: plate.right
-            anchors.bottom: plate.bottom
-            height: 25
-            clip: true
+        // Title-only row when window capture is unavailable.
+        Text {
+          visible: !root.showPictures
+          anchors.fill: parent
+          anchors.leftMargin: 12
+          anchors.rightMargin: close.width + 14
+          verticalAlignment: Text.AlignVCenter
+          horizontalAlignment: Text.AlignLeft
+          text: card.modelData.title
+          color: card.isAttention
+            ? Md3Theme.on_tertiary_container // qmllint disable unqualified
+            : root.metrics.textColor
+          font.pixelSize: 13
+          font.weight: card.isActive ? Font.DemiBold : Font.Normal
+          elide: Text.ElideRight
+        }
 
-            Rectangle {
-              anchors.fill: parent
-              anchors.topMargin: -radius
-              radius: 4
-              color: Qt.rgba(0, 0, 0, 0.3)
-            }
+        HoverHandler {
+          id: cardHover
+        }
 
-            Text {
-              anchors.fill: parent
-              anchors.leftMargin: 4
-              anchors.rightMargin: 4
-              horizontalAlignment: Text.AlignHCenter
-              verticalAlignment: Text.AlignVCenter
-              text: card.modelData.title
-              color: "white"
-              elide: Text.ElideRight
-            }
-          }
+        MouseArea {
+          anchors.fill: parent
+          hoverEnabled: true
+          onClicked: root.activateWindow(card.modelData.id)
+        }
 
-          HoverHandler {
-            id: cardHover
-          }
-
-          MouseArea {
-            id: cardArea
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: root.activateWindow(card.modelData.id)
-          }
-
-          PreviewCloseButton {
-            id: close
-            visible: card.hovered
-            anchors.right: parent.right
-            anchors.top: root.showPictures ? parent.top : undefined
-            anchors.verticalCenter: root.showPictures ? undefined
-                                                      : parent.verticalCenter
-            anchors.rightMargin: root.showPictures ? 0 : 3
-            onClicked: root.closeWindow(card.modelData.id)
-          }
+        PreviewCloseButton {
+          id: close
+          visible: card.hovered
+          anchors.right: parent.right
+          anchors.top: root.showPictures ? parent.top : undefined
+          anchors.topMargin: root.showPictures ? 4 : 0
+          anchors.verticalCenter: root.showPictures ? undefined : parent.verticalCenter
+          anchors.rightMargin: 6
+          onClicked: root.closeWindow(card.modelData.id)
         }
       }
     }

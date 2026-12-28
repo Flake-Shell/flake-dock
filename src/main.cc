@@ -16,43 +16,81 @@
  */
 
 #include <gio/gio.h>
+#include <wayland-client.h>
+
+#include <cstring>
+#include <memory>
 
 #include <QApplication>
 #include <QFont>
 #include <QIcon>
-#include <QQmlApplicationEngine>
-#include <QtQml/qqml.h>
-#include <QQmlContext>
 #include <QLocale>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
+#include <QSurfaceFormat>
 #include <QTemporaryDir>
 #include <QTranslator>
+#include <QtQml/qqml.h>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 
-#include "src/components/battery_indicator/battery_indicator.h"
-#include "src/components/bluetooth/bluetooth_handler.h"
-#include "src/components/network_control/network_control_handler.h"
-#include "src/components/system_tray/system_tray_handler.h"
-#include "src/components/system_tray/tray_icon_image_handler.h"
-#include "src/dock/plugin_paths.h"
-#include "src/dock/plugin_settings.h"
-#include "src/dock/trash_info.h"
-#include "src/dock/system_stats.h"
-#include "src/dock/device_usage.h"
-#include "src/components/volume_control/volume_control_handler.h"
-#include "src/dock/dock_actions.h"
 #include "src/dock/dock_settings.h"
 #include "src/dock/dock_window.h"
+#include "src/dock/plugin_paths.h"
 #include "src/dock/task_model.h"
 #include "src/dock/window_thumbnail.h"
 #include "src/dock/window_tracker/window_tracker.h"
-#include "src/info_server/current_window/current_window_provider_factory.h"
-#include "src/info_server/tray_handler/tray_def.h"
+#include "src/theme_loader/quick_theme_provider.h"
 #include "src/utils/xdg_icon_handler/xdg_icon_handler.h"
+
+namespace {
+
+constexpr char kGxdeIdentifierInterface[] = "gxde_identifier_v1";
+
+void RegistryGlobal(void* data, wl_registry*, uint32_t, const char* interface,
+    uint32_t) {
+  if (std::strcmp(interface, kGxdeIdentifierInterface) == 0) {
+    *static_cast<bool*>(data) = true;
+  }
+}
+
+void RegistryGlobalRemove(void*, wl_registry*, uint32_t) {}
+
+constexpr wl_registry_listener kRegistryListener = {
+  RegistryGlobal,
+  RegistryGlobalRemove,
+};
+
+bool ProbeGxdeIdentifier() {
+  wl_display* display = wl_display_connect(nullptr);
+  if (display == nullptr) {
+    return false;
+  }
+  wl_registry* registry = wl_display_get_registry(display);
+  if (registry == nullptr) {
+    wl_display_disconnect(display);
+    return false;
+  }
+  bool detected = false;
+  wl_registry_add_listener(registry, &kRegistryListener, &detected);
+  if (wl_display_roundtrip(display) < 0) {
+    detected = false;
+  }
+  wl_registry_destroy(registry);
+  wl_display_disconnect(display);
+  return detected;
+}
+
+bool IsGxdeWlcom() {
+  static const bool detected = !qEnvironmentVariable("WAYLAND_DISPLAY")
+      .isEmpty() && ProbeGxdeIdentifier();
+  return detected;
+}
 
 QString ReadGSettingsString(const char* schema_id, const char* key) {
   GSettingsSchemaSource* source = g_settings_schema_source_get_default();
@@ -78,7 +116,6 @@ QString ReadGSettingsString(const char* schema_id, const char* key) {
   return result;
 }
 
-
 void LoadIconTheme() {
   QString icon_theme = ReadGSettingsString(
     "com.deepin.dde.appearance", "icon-theme");
@@ -96,10 +133,6 @@ void LoadIconTheme() {
     icon_theme.toStdString(), ".");
 }
 
-
-/**
- * @brief Uses the GXDE interface font.
- */
 void LoadDesktopFont(QApplication& app) {
   const QString family = ReadGSettingsString(
     "com.deepin.dde.appearance", "font-standard");
@@ -126,40 +159,35 @@ void LoadDesktopFont(QApplication& app) {
   app.setFont(font);
 }
 
+}  // namespace
 
 /**
- * @brief Application entry point.
+ * @brief Application entry point for flake-dock.
  *
- * @details Picks the platform, publishes the dock's backends to QML and loads
- *          the dock window, which places itself through @c DockWindow.
+ * @details Minimal Material Design 3 floating dock showing only windows and
+ *          their live previews.
  */
-
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[]) {
   absl::InitializeLog();
   absl::SetMinLogLevel(absl::LogSeverityAtLeast::kInfo);
 
-  // GXDE-Wlcom is a native Wayland compositor. Desktop-wide compatibility
-  // settings may put DXcb before Wayland, so override them before QApplication
-  // selects its QPA plugin.
-  if (panel::backend::IsGxdeWlcom()) {
+  if (IsGxdeWlcom()) {
     qputenv("QT_QPA_PLATFORM", "wayland");
     LOG(INFO) << "GXDE-Wlcom detected, enforcing the Wayland QPA backend.";
   }
 
-  // The dock draws itself. Without a theme named here Qt picks one from
-  // XDG_CURRENT_DESKTOP, which on GXDE is deepin's, and that one loads DTK.
-  // Apps the dock starts get the desktop's own value back below.
   const QByteArray desktop_theme = qgetenv("QT_QPA_PLATFORMTHEME");
   const bool had_desktop_theme = qEnvironmentVariableIsSet("QT_QPA_PLATFORMTHEME");
   qputenv("QT_QPA_PLATFORMTHEME", "generic");
-  // Qt places Wayland toplevels at the screen's corner whatever we ask.
-  // The dock knows where the compositor put it, and popups (tips, previews)
-  // are positioned from that, so let it say so.
   qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
-  QQuickStyle::setStyle(QStringLiteral("Gxde"));
-  // No DTK plugin finds its way in: the dock draws everything itself.
+  QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+  QSurfaceFormat surface_format = QSurfaceFormat::defaultFormat();
+  surface_format.setAlphaBufferSize(8);
+  QSurfaceFormat::setDefaultFormat(surface_format);
+  QQuickWindow::setDefaultAlphaBuffer(true);
+
   const std::unique_ptr<QTemporaryDir> plugins = dock::UsePluginsWithoutDtk();
-  panel::backend::InitSystemTrayTypes();
 
   QApplication app(argc, argv);
   if (had_desktop_theme) {
@@ -167,7 +195,7 @@ int main(int argc, char *argv[]) {
   } else {
     qunsetenv("QT_QPA_PLATFORMTHEME");
   }
-  app.setApplicationName(QStringLiteral("gxde-dock"));
+  app.setApplicationName(QStringLiteral("flake-dock"));
   app.setQuitOnLastWindowClosed(false);
   LoadIconTheme();
   LoadDesktopFont(app);
@@ -178,41 +206,25 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
   }
 
+  auto* md3_theme = new panel::loader::QuickThemeProvider(&app);
   auto* settings = new dock::DockSettings(&app);
   auto* tracker = dock::CreateWindowTracker(&app).release();
   auto* tasks = new dock::TaskModel(settings, tracker, &app);
   dock::WindowThumbnail::SetTracker(tracker);
-  qmlRegisterType<dock::WindowThumbnail>("GxdeDock", 1, 0, "WindowThumbnail");
-  auto* tray = new panel::frontend::SystemTrayHandler(&app);
+  qmlRegisterType<dock::WindowThumbnail>("FlakeDock", 1, 0, "WindowThumbnail");
 
   QQmlApplicationEngine engine;
   engine.addImageProvider("icon", new panel::utils::XdgIconHandler());
-  engine.addImageProvider("trayicon",
-    new panel::frontend::TrayIconImageHandler(tray));
 
   QQmlContext* context = engine.rootContext();
+  context->setContextProperty("Md3Theme", md3_theme);
   context->setContextProperty("DockSettings", settings);
   context->setContextProperty("TaskModel", tasks);
-  context->setContextProperty("TrayHandler", tray);
-  context->setContextProperty("VolumeHandler",
-    new panel::frontend::VolumeControlHandler(&app));
-  context->setContextProperty("BatteryHandler",
-    new panel::frontend::BatteryIndicator(&app));
-  context->setContextProperty("NetworkHandler",
-    new panel::frontend::NetworkControlHandler(&app));
-  context->setContextProperty("BluetoothHandler",
-    new panel::frontend::BluetoothHandler(&app));
-  context->setContextProperty("DockActions", new dock::DockActions(&app));
-  context->setContextProperty("PluginSettings",
-    new dock::PluginSettings(&app));
-  context->setContextProperty("TrashInfo", new dock::TrashInfo(&app));
-  context->setContextProperty("SystemStats", new dock::SystemStats(&app));
-  context->setContextProperty("DeviceUsage", new dock::DeviceUsage(&app));
   context->setContextProperty("DockWindow", new dock::DockWindow(&app));
 
   engine.load(QUrl(QStringLiteral("qrc:/ui/interfaces/dock/Dock.qml")));
   if (engine.rootObjects().isEmpty()) {
-    LOG(ERROR) << "Failed to load the dock window.";
+    LOG(ERROR) << "Failed to load the flake-dock window.";
     return -1;
   }
 

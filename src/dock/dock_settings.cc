@@ -15,7 +15,6 @@ namespace {
 constexpr char kDockSchema[] = "com.deepin.dde.dock";
 constexpr char kAppearanceSchema[] = "com.deepin.dde.appearance";
 
-constexpr char kKeyDisplayMode[] = "display-mode";
 constexpr char kKeyIconSize[] = "icon-size";
 constexpr char kKeyDockedApps[] = "docked-apps";
 constexpr char kKeyOpacity[] = "opacity";
@@ -71,7 +70,6 @@ DockSettings::DockSettings(QObject* parent) : QObject(parent) {
   dock_gsettings_ = OpenSettings(kDockSchema, kKeyDockedApps);
   appearance_gsettings_ = OpenSettings(kAppearanceSchema, kKeyOpacity);
 
-  ReadDisplayMode();
   ReadIconSize();
   ReadOpacity();
   ReadDockedApps();
@@ -98,9 +96,7 @@ DockSettings::~DockSettings() {
 
 void DockSettings::OnDockKeyChanged(GSettings*, const char* key, void* self) {
   auto* that = static_cast<DockSettings*>(self);
-  if (std::strcmp(key, kKeyDisplayMode) == 0) {
-    that->ReadDisplayMode();
-  } else if (std::strcmp(key, kKeyIconSize) == 0) {
+  if (std::strcmp(key, kKeyIconSize) == 0) {
     that->ReadIconSize();
   } else if (std::strcmp(key, kKeyDockedApps) == 0) {
     that->ReadDockedApps();
@@ -111,20 +107,6 @@ void DockSettings::OnAppearanceKeyChanged(GSettings*, const char* key,
     void* self) {
   if (std::strcmp(key, kKeyOpacity) == 0) {
     static_cast<DockSettings*>(self)->ReadOpacity();
-  }
-}
-
-void DockSettings::ReadDisplayMode() {
-  if (dock_gsettings_ == nullptr) {
-    return;
-  }
-  gchar* mode = g_settings_get_string(dock_gsettings_, kKeyDisplayMode);
-  const bool fashion = std::strcmp(mode, "fashion") == 0;
-  g_free(mode);
-
-  if (fashion != fashion_mode_) {
-    fashion_mode_ = fashion;
-    emit DisplayModeChanged();
   }
 }
 
@@ -170,20 +152,6 @@ void DockSettings::ReadDockedApps() {
     docked_apps_ = apps;
     emit DockedAppsChanged();
   }
-}
-
-void DockSettings::SetFashionMode(bool fashion) {
-  if (fashion == fashion_mode_) {
-    return;
-  }
-  if (dock_gsettings_ != nullptr) {
-    // The "changed" handler updates the property.
-    g_settings_set_string(dock_gsettings_, kKeyDisplayMode,
-      fashion ? "fashion" : "efficient");
-    return;
-  }
-  fashion_mode_ = fashion;
-  emit DisplayModeChanged();
 }
 
 void DockSettings::SetIconSize(int size) {

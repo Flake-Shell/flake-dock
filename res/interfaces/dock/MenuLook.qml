@@ -3,61 +3,48 @@
 pragma Singleton
 
 import QtQuick
-import QtQuick.Controls.Gxde as Gx
 
-// How the dock's menus look, after one of GXDE's two kinds of system menu:
-// "dtk2", the menus of its DTK2 apps, which the original dock shows in both
-// its modes, or "frosted", the see-through menus of its DTK6 apps.
+// Material Design 3 menu visual tokens (components/menus & shape/corner-radius-scale).
 QtObject {
-  property string style: "dtk2"
+  readonly property bool dark: Md3Theme.is_dark // qmllint disable unqualified
+  readonly property bool dtk2: false
 
-  readonly property bool dtk2: style === "dtk2"
-  readonly property bool dark: Gx.GxdePalette.dark
+  // Panel container.
+  readonly property int radius: 12
+  readonly property int verticalPadding: 6
+  readonly property bool blur: false
 
-  // The panel.
-  readonly property int radius: dtk2 ? 7 : 6
-  readonly property int verticalPadding: dtk2 ? 4 : 8
-  // Frosted menus are see-through over a blur of what is behind them;
-  // DTK2 ones are nearly solid, without one.
-  readonly property bool blur: !dtk2
   function panelColor(blurred) {
-    if (dtk2)
-      return dark ? Qt.rgba(49 / 255, 49 / 255, 49 / 255, 0.93) : Qt.rgba(1, 1, 1, 0.93)
-    const base = dark ? Qt.rgba(37 / 255, 37 / 255, 37 / 255, 1)
-                      : Qt.rgba(248 / 255, 248 / 255, 248 / 255, 1)
-    return blurred ? Qt.alpha(base, 0.3) : base
+    return Md3Theme.surface_container // qmllint disable unqualified
   }
-  readonly property color borderColor: dtk2 ? Qt.rgba(0, 0, 0, 0.1) : Qt.rgba(0, 0, 0, 0.15)
+  readonly property color borderColor: Qt.alpha(Md3Theme.outline_variant, dark ? 0.65 : 0.8) // qmllint disable unqualified
 
-  // The shadow, and the room the window keeps around the panel for it.
-  readonly property int shadowBlur: dtk2 ? 15 : 12
-  readonly property int shadowOffset: dtk2 ? 4 : 0
-  readonly property color shadowColor: dtk2 ? Qt.rgba(0, 0, 0, 100 / 255) : Qt.rgba(0, 0, 0, 0.06)
-  // Menus leave their shadow to the compositor on Wayland, where room
-  // around the panel would open a gap to their submenus.
+  // Elevation shadow.
+  readonly property int shadowBlur: 12
+  readonly property int shadowOffset: 3
+  readonly property color shadowColor: Qt.alpha(Md3Theme.shadow, dark ? 0.45 : 0.18) // qmllint disable unqualified
+
   function shadowMargin(wayland) {
     return wayland ? 0 : shadowBlur + shadowOffset
   }
 
-  // The items.
-  readonly property color textColor: dtk2 ? (dark ? "#ffffff" : "#191919")
-                                          : (dark ? "#ffffff" : "#000000")
-  readonly property color highlightColor: dtk2 ? (dark ? "#61b5f8" : "#2ca7f8") : "#0081ff"
-  readonly property color highlightedTextColor: "#ffffff"
-  // DTK2 fills the whole item inside the border; frosted menus inset a
-  // rounded highlight, which slides from item to item.
-  readonly property int highlightInset: dtk2 ? 1 : 6
-  readonly property int highlightRadius: dtk2 ? 0 : 6
-  readonly property bool highlightSlides: !dtk2
-  function itemHeight(fontHeight) {
-    return dtk2 ? Math.ceil(fontHeight) + 7 : Math.max(20, Math.ceil(fontHeight) + 8)
-  }
-  readonly property int minimumWidth: dtk2 ? 100 : 162
+  // Items.
+  readonly property color textColor: Md3Theme.surface_fg // qmllint disable unqualified
+  readonly property color highlightColor: Md3Theme.secondary_container // qmllint disable unqualified
+  readonly property color highlightedTextColor: Md3Theme.secondary_container_fg // qmllint disable unqualified
+  // Optical roundness: 12 - 4 = 8.
+  readonly property int highlightInset: 4
+  readonly property int highlightRadius: 8
+  readonly property bool highlightSlides: true
 
-  // Separators.
-  readonly property int separatorHeight: dtk2 ? 5 : 2
-  readonly property int separatorLine: dtk2 ? 1 : 2
-  readonly property int separatorInset: dtk2 ? 5 : 6
-  readonly property color separatorColor: dtk2 ? (dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1))
-                                               : (dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.1))
+  function itemHeight(fontHeight) {
+    return Math.max(36, Math.ceil(fontHeight) + 14)
+  }
+  readonly property int minimumWidth: 168
+
+  // Separators (outline_variant per MD3 color/roles.md).
+  readonly property int separatorHeight: 9
+  readonly property int separatorLine: 1
+  readonly property int separatorInset: 12
+  readonly property color separatorColor: Qt.alpha(Md3Theme.outline_variant, 0.75) // qmllint disable unqualified
 }

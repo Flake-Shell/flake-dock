@@ -95,6 +95,39 @@ class QuickThemeProvider : public QObject {
   Q_PROPERTY(QColor secondary
     READ GetSecondary
     NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor on_primary
+    READ GetOnPrimary
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor on_primary_container
+    READ GetOnPrimaryContainer
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor tertiary_container
+    READ GetTertiaryContainer
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor on_tertiary_container
+    READ GetOnTertiaryContainer
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor outline
+    READ GetOutline
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor outline_variant
+    READ GetOutlineVariant
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor surface_container_highest
+    READ GetSurfaceContainerHighest
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor inverse_surface
+    READ GetInverseSurface
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor inverse_on_surface
+    READ GetInverseOnSurface
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(QColor shadow
+    READ GetShadow
+    NOTIFY SchemeUpdated)
+  Q_PROPERTY(bool is_dark
+    READ IsDark
+    NOTIFY SchemeUpdated)
 
  public:
   explicit QuickThemeProvider(QObject* parent = nullptr);
@@ -123,6 +156,17 @@ class QuickThemeProvider : public QObject {
   const QColor GetErrorContainer();
   const QColor GetOnErrorContainer();
   const QColor GetSecondary();
+  const QColor GetOnPrimary();
+  const QColor GetOnPrimaryContainer();
+  const QColor GetTertiaryContainer();
+  const QColor GetOnTertiaryContainer();
+  const QColor GetOutline();
+  const QColor GetOutlineVariant();
+  const QColor GetSurfaceContainerHighest();
+  const QColor GetInverseSurface();
+  const QColor GetInverseOnSurface();
+  const QColor GetShadow();
+  bool IsDark() const;
 
  private:
   QColor status_bar_bg_;
@@ -147,6 +191,17 @@ class QuickThemeProvider : public QObject {
   QColor error_container_;
   QColor on_error_container_;
   QColor secondary_;
+  QColor on_primary_;
+  QColor on_primary_container_;
+  QColor tertiary_container_;
+  QColor on_tertiary_container_;
+  QColor outline_;
+  QColor outline_variant_;
+  QColor surface_container_highest_;
+  QColor inverse_surface_;
+  QColor inverse_on_surface_;
+  QColor shadow_;
+  bool is_dark_ = false;
 
   void WriteScheme(const material_color_utilities::DynamicScheme & scheme);
   int WriteSchemeForStatusBar(

@@ -10,6 +10,7 @@
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QSurfaceFormat>
 
 #include "absl/log/log.h"
 
@@ -46,6 +47,10 @@ void DockWindow::attach(QQuickWindow* window) {
     return;
   }
   window_ = window;
+  // Ensure the window surface carries an alpha channel for transparent rounded corners.
+  QSurfaceFormat fmt = window_->format();
+  fmt.setAlphaBufferSize(8);
+  window_->setFormat(fmt);
   window_->setFlags(window_->flags() | Qt::FramelessWindowHint
     | Qt::WindowDoesNotAcceptFocus);
   window_->setColor(Qt::transparent);
@@ -128,7 +133,9 @@ void DockWindow::PlaceOnWayland() {
   // horizontally, which is what the fashion mode needs, and a full-width
   // surface simply fills the edge.
   layer->setAnchors(LayerShellQt::Window::AnchorBottom);
-  layer->setExclusiveZone(size_.height());
+  // Reserve the floating dock height + bottom margin (excluding top shadow room)
+  // so maximized windows stop above the dock.
+  layer->setExclusiveZone(qMax(0, size_.height() - 14));
   layer->setDesiredSize(size_);
 
   // The compositor places the surface, but Qt still believes it is at the
