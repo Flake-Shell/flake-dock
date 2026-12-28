@@ -17,8 +17,8 @@ depends=(
     'libpulse'
     'glib2'
     'libxcb'
-    'gxtk7'
 )
+
 makedepends=(
     'cmake'
     'extra-cmake-modules'
