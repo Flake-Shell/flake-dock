@@ -10,6 +10,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
@@ -48,8 +49,13 @@ QString IconNameOf(GAppInfo* app) {
     gchar* path = g_file_get_path(g_file_icon_get_file(G_FILE_ICON(icon)));
     const QString result = QString::fromUtf8(path);
     g_free(path);
-    if (!result.isEmpty()) {
+    if (QFileInfo::exists(result)) {
       return result;
+    }
+
+    const QString name = QFileInfo(result).completeBaseName();
+    if (!name.isEmpty()) {
+      return name;
     }
   }
   return QString::fromLatin1(kFallbackIcon);
@@ -205,15 +211,24 @@ void TaskModel::RebuildAppIndex() {
       app_index_.insert(base, id);
     }
   }
+  QSet<QString> named_by_class;
   for (GList* it = apps; it != nullptr; it = it->next) {
     if (!G_IS_DESKTOP_APP_INFO(it->data)) {
       continue;
     }
     const char* wm_class = g_desktop_app_info_get_startup_wm_class(
       G_DESKTOP_APP_INFO(it->data));
-    if (wm_class != nullptr && *wm_class != '\0') {
-      app_index_.insert(QString::fromUtf8(wm_class).toLower(),
-        QString::fromUtf8(g_app_info_get_id(G_APP_INFO(it->data))));
+    if (wm_class == nullptr || *wm_class == '\0') {
+      continue;
+    }
+    const QString key = QString::fromUtf8(wm_class).toLower();
+    if (!named_by_class.contains(key)) {
+      const QString id =
+        QString::fromUtf8(g_app_info_get_id(G_APP_INFO(it->data)));
+      app_index_.insert(key, id);
+      if (StripDesktopSuffix(id).toLower() == key) {
+        named_by_class.insert(key);
+      }
     }
   }
   g_list_free_full(apps, g_object_unref);

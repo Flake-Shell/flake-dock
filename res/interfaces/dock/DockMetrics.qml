@@ -7,6 +7,7 @@ import QtQuick
 QtObject {
   required property int iconSize
   required property real opacity
+  required property bool blurred
 
   // Theme shortcut: colors come from the dynamic Material 3 palette.
   readonly property bool dark: Md3Theme.is_dark // qmllint disable unqualified
@@ -31,13 +32,12 @@ QtObject {
   readonly property int cornerLarge: 16
   readonly property int cornerLargeIncreased: 20
   readonly property int cornerExtraLarge: 28
-  // Full/pill container for floating toolbar style dock.
-  readonly property int dockRadius: Math.min(cornerExtraLarge, Math.round(dockHeight / 2))
+  readonly property int dockRadius: cornerLarge
   // Optical roundness: outer radius - padding = inner radius.
-  readonly property int itemRadius: Math.max(cornerMedium, dockRadius - itemPaddingV)
+  readonly property int itemRadius: Math.max(cornerSmall, dockRadius - itemPaddingV)
 
   // MD3 tonal color roles (color/roles.md).
-  readonly property real surfaceAlpha: Math.max(0.86, opacity)
+  readonly property real surfaceAlpha: Math.max(blurred ? 0.55 : 0.86, opacity)
   readonly property color containerColor: Qt.alpha(Md3Theme.surface_container, surfaceAlpha) // qmllint disable unqualified
   readonly property color containerBorder: Qt.alpha(Md3Theme.outline_variant, dark ? 0.55 : 0.7) // qmllint disable unqualified
   readonly property color shadowColor: Qt.alpha(Md3Theme.shadow, dark ? 0.48 : 0.20) // qmllint disable unqualified
@@ -79,6 +79,11 @@ QtObject {
   readonly property int tipDelay: 450
   readonly property int tipSwitchDelay: 50
   readonly property int previewHideDelay: 280
+
+  // Smart hide.
+  readonly property int revealDelay: 200
+  readonly property int concealDelay: 500
+  readonly property int revealEdge: 2
 
   // Window preview card dimensions.
   readonly property int previewCardWidth: 224

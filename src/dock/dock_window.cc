@@ -13,6 +13,7 @@
 #include <QSurfaceFormat>
 
 #include "absl/log/log.h"
+#include "src/dock/background_blur.h"
 
 #ifdef HUSKY_USE_VENDORED_LAYERSHELLQT
 #include "lib/3rdparty/layer-shell-qt/src/interfaces/window.h"
@@ -65,6 +66,41 @@ void DockWindow::attach(QQuickWindow* window) {
   if (screen_) {
     window_->setScreen(screen_);
   }
+
+  window_->installEventFilter(this);
+  blur_ = new BackgroundBlur(window_);
+  connect(blur_, &BackgroundBlur::AvailableChanged, this,
+    &DockWindow::BlurredChanged);
+  emit BlurredChanged();
+}
+
+bool DockWindow::Blurred() const {
+  return blur_ != nullptr && blur_->Available();
+}
+
+bool DockWindow::eventFilter(QObject* watched, QEvent* event) {
+  if (watched == window_) {
+    switch (event->type()) {
+      case QEvent::Enter:
+      case QEvent::DragEnter:
+        SetPointerInside(true);
+        break;
+      case QEvent::Leave:
+      case QEvent::DragLeave:
+        SetPointerInside(false);
+        break;
+      default:
+        break;
+    }
+  }
+  return QObject::eventFilter(watched, event);
+}
+
+void DockWindow::SetPointerInside(bool inside) {
+  if (inside != pointer_inside_) {
+    pointer_inside_ = inside;
+    emit PointerInsideChanged();
+  }
 }
 
 QRect DockWindow::ScreenGeometry() const {
@@ -84,7 +120,7 @@ void DockWindow::TrackPrimaryScreen() {
       &DockWindow::TrackPrimaryScreen);
   }
   emit ScreenGeometryChanged();
-  // The struts and the centred position depend on the screen.
+  // The centred position depends on the screen.
   if (!size_.isEmpty()) {
     place(size_.width(), size_.height());
   }
@@ -115,11 +151,23 @@ void DockWindow::setWindowRect(QWindow* window, const QRect& rect) {
   if (window->mask() != mask) window->setMask(mask);
 }
 
+void DockWindow::setBlurRect(const QRect& rect, int radius) {
+  if (window_ != nullptr) {
+    blur_->SetRegion(BackgroundBlur::RoundedRegion(rect, radius)
+      & QRect(QPoint(), window_->size()));
+  }
+}
+
 void DockWindow::setPanelRect(const QRect& rect) {
   if (window_ == nullptr) {
     return;
   }
   // The whole window needs no mask.
+  if (rect.isEmpty()) {
+    // An empty mask would mean the whole window.
+    window_->setMask(QRegion(-1, -1, 1, 1));
+    return;
+  }
   const QRegion mask = rect.contains(QRect(QPoint(), window_->size()))
     ? QRegion() : QRegion(rect);
   if (window_->mask() != mask) {
@@ -133,9 +181,8 @@ void DockWindow::PlaceOnWayland() {
   // horizontally, which is what the fashion mode needs, and a full-width
   // surface simply fills the edge.
   layer->setAnchors(LayerShellQt::Window::AnchorBottom);
-  // Reserve the floating dock height + bottom margin (excluding top shadow room)
-  // so maximized windows stop above the dock.
-  layer->setExclusiveZone(qMax(0, size_.height() - 14));
+  // The very screen edge, even where another panel reserves it.
+  layer->setExclusiveZone(-1);
   layer->setDesiredSize(size_);
 
   // The compositor places the surface, but Qt still believes it is at the
@@ -175,28 +222,6 @@ void DockWindow::PlaceOnX11() {
     x11_properties_set_ = true;
   }
 
-  // Struts are in device pixels of the whole X screen.
-  const qreal ratio = screen_->devicePixelRatio();
-  const QRect device(qRound(geometry.x() * ratio), qRound(geometry.y() * ratio),
-    qRound(geometry.width() * ratio), qRound(geometry.height() * ratio));
-  const xcb_screen_t* root_screen =
-    xcb_setup_roots_iterator(xcb_get_setup(conn)).data;
-  const uint32_t bottom = root_screen->height_in_pixels - device.y();
-
-  const uint32_t strut[4] = {0, 0, 0, bottom};
-  xcb_change_property(conn, XCB_PROP_MODE_REPLACE, xwin,
-    Atom(conn, "_NET_WM_STRUT"), XCB_ATOM_CARDINAL, 32, 4, strut);
-
-  const uint32_t strut_partial[12] = {
-    0, 0, 0, bottom,          // left, right, top, bottom
-    0, 0, 0, 0,               // left and right start/end y
-    0, 0,                     // top start/end x
-    static_cast<uint32_t>(device.left()),
-    static_cast<uint32_t>(device.right()),  // bottom start/end x
-  };
-  xcb_change_property(conn, XCB_PROP_MODE_REPLACE, xwin,
-    Atom(conn, "_NET_WM_STRUT_PARTIAL"), XCB_ATOM_CARDINAL, 32, 12,
-    strut_partial);
   xcb_flush(conn);
 }
 

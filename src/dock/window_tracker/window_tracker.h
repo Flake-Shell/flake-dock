@@ -27,6 +27,10 @@ struct WindowInfo {
   bool active = false;
   bool minimized = false;
   bool demands_attention = false;
+  bool maximized = false;
+  bool fullscreen = false;
+  /// Names of the screens the window is on. Empty when unknown.
+  QStringList screens;
 };
 
 /**

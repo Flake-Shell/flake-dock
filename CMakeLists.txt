@@ -97,6 +97,8 @@ set(UTIL_SOURCES
 )
 
 set(DOCK_SOURCES
+  src/dock/background_blur.h
+  src/dock/background_blur.cc
   src/dock/dock_settings.h
   src/dock/dock_settings.cc
   src/dock/dock_window.h
@@ -105,6 +107,8 @@ set(DOCK_SOURCES
   src/dock/plugin_paths.cc
   src/dock/task_model.h
   src/dock/task_model.cc
+  src/dock/window_cover.h
+  src/dock/window_cover.cc
   src/dock/window_tracker/window_tracker.h
   src/dock/window_tracker/window_tracker.cc
   src/dock/window_tracker/xcb_window_tracker.h
@@ -186,6 +190,8 @@ qt6_generate_wayland_protocol_client_sources(FlakeDock
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-foreign-toplevel-list-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-image-capture-source-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-image-copy-capture-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/kde-blur.xml
 )
 
 target_link_libraries(FlakeDock
@@ -211,6 +217,12 @@ target_link_libraries(FlakeDock
   PkgConfig::GIO
   PkgConfig::XCB
 )
+
+# Link Qt Private for Qt 6.9-
+# Before that version, we don't have a way to get wl-surface from public API.
+if(Qt${QT_VERSION_MAJOR}_VERSION VERSION_LESS 6.9)
+  target_link_libraries(FlakeDock PRIVATE Qt${QT_VERSION_MAJOR}::GuiPrivate)
+endif()
 
 set_target_properties(FlakeDock PROPERTIES
   OUTPUT_NAME flake-dock

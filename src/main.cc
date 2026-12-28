@@ -43,6 +43,7 @@
 #include "src/dock/dock_window.h"
 #include "src/dock/plugin_paths.h"
 #include "src/dock/task_model.h"
+#include "src/dock/window_cover.h"
 #include "src/dock/window_thumbnail.h"
 #include "src/dock/window_tracker/window_tracker.h"
 #include "src/theme_loader/quick_theme_provider.h"
@@ -220,6 +221,8 @@ int main(int argc, char* argv[]) {
   context->setContextProperty("Md3Theme", md3_theme);
   context->setContextProperty("DockSettings", settings);
   context->setContextProperty("TaskModel", tasks);
+  context->setContextProperty("WindowCover",
+    new dock::WindowCover(tracker, &app));
   context->setContextProperty("DockWindow", new dock::DockWindow(&app));
 
   engine.load(QUrl(QStringLiteral("qrc:/ui/interfaces/dock/Dock.qml")));

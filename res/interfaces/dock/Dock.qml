@@ -16,6 +16,7 @@ Window {
     id: dockMetrics
     iconSize: DockSettings.iconSize // qmllint disable unqualified
     opacity: DockSettings.opacity // qmllint disable unqualified
+    blurred: DockWindow.blurred // qmllint disable unqualified
   }
 
   readonly property rect screenGeometry: DockWindow.screenGeometry // qmllint disable unqualified
@@ -50,6 +51,75 @@ Window {
     ? fromHeight + (panelHeight - fromHeight) * morph : panelHeight
   readonly property int windowHeight: Math.max(Math.ceil(fromHeight), panelHeight)
     + dockMetrics.dockBottomMargin + dockMetrics.shadowRoom
+
+  // Smart hide.
+  readonly property bool fullscreen: WindowCover.fullscreen
+  readonly property bool covered: fullscreen || WindowCover.maximized
+  readonly property bool inUse: dockMetrics.menuOpen || dockMetrics.dragging
+  readonly property bool attended: DockWindow.pointerInside
+    || dockMetrics.openPopup !== null || inUse
+  property bool revealed: false
+  readonly property bool concealed: covered && !inUse && (fullscreen || !revealed)
+  
+  // 0 on screen; 1 below its edge.
+  property real slide: concealed ? 1 : 0
+  readonly property real shownY: height - dockMetrics.dockBottomMargin - shownHeight
+    + slide * (shownHeight + dockMetrics.dockBottomMargin + dockMetrics.shadowRoom)
+
+  Behavior on slide {
+    NumberAnimation {
+      duration: dockMetrics.durationMedium1
+      easing.type: root.concealed ? Easing.InCubic : Easing.OutCubic
+    }
+  }
+
+  onCoveredChanged: {
+    revealTimer.stop()
+    // Do not pull the dock from under the pointer.
+    revealed = covered && !fullscreen && attended
+  }
+
+  onFullscreenChanged: {
+    revealTimer.stop()
+    revealed = false
+    Qt.callLater(updatePanelMask)
+  }
+
+  onAttendedChanged: {
+    if (attended) {
+      concealTimer.stop()
+      if (concealed && !fullscreen) {
+        revealTimer.restart()
+      }
+    } else {
+      revealTimer.stop()
+      if (revealed) {
+        concealTimer.restart()
+      }
+    }
+  }
+  onConcealedChanged: {
+    if (concealed && dockMetrics.openPopup) {
+      dockMetrics.openPopup.hidePopup()
+    }
+
+    Qt.callLater(updatePanelMask)
+  }
+
+  onSlideChanged: Qt.callLater(updatePanelMask)
+  onRevealedChanged: Qt.callLater(updatePanelMask)
+
+  Timer {
+    id: revealTimer
+    interval: dockMetrics.revealDelay
+    onTriggered: root.revealed = root.covered && !root.fullscreen
+  }
+
+  Timer {
+    id: concealTimer
+    interval: dockMetrics.concealDelay
+    onTriggered: root.revealed = false
+  }
 
   function startMorph() {
     if (settledWidth <= 0)
@@ -118,10 +188,22 @@ Window {
   function updatePanelMask() {
     if (windowWidth <= 0 || height <= 0)
       return
+    const x = Math.round(shownX)
+    const width = Math.round(shownWidth)
+    DockWindow.setBlurRect(slide < 1 // qmllint disable unqualified
+      ? Qt.rect(x, Math.round(shownY), width, Math.round(shownHeight))
+      : Qt.rect(0, 0, 0, 0), dockMetrics.dockRadius)
+
     const y = Math.round(height - dockMetrics.dockBottomMargin - shownHeight)
-    const rect = Qt.rect(Math.round(shownX), y,
-                         Math.round(shownWidth), Math.round(shownHeight))
-    DockWindow.setPanelRect(rect) // qmllint disable unqualified
+    let input = Qt.rect(x, y, width, Math.round(shownHeight))
+    if (concealed && fullscreen) {
+      input = Qt.rect(0, 0, 0, 0)
+    } else if (concealed) {
+      input = Qt.rect(x, height - dockMetrics.revealEdge, width, dockMetrics.revealEdge)
+    } else if (revealed) {
+      input = Qt.rect(x, y, width, height - y)
+    }
+    DockWindow.setPanelRect(input) // qmllint disable unqualified
   }
 
   function appRowAt(globalX) {
@@ -190,6 +272,7 @@ Window {
 
   // Elevation shadow (MD3 level 3) beneath the floating pill.
   RectangularShadow {
+    visible: shownPanel.visible
     x: shownPanel.x
     y: shownPanel.y
     width: shownPanel.width
@@ -204,7 +287,8 @@ Window {
   Item {
     id: shownPanel
     x: root.shownX
-    y: root.height - dockMetrics.dockBottomMargin - root.shownHeight
+    y: root.shownY
+    visible: root.slide < 1
     width: root.shownWidth
     height: root.shownHeight
     clip: root.morphing

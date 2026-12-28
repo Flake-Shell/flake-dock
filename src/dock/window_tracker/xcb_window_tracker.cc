@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QImage>
+#include <QScreen>
 #include <QTimer>
 
 #include <xcb/composite.h>
@@ -41,6 +42,9 @@ struct XcbWindowTracker::Atoms {
   xcb_atom_t net_wm_pid;
   xcb_atom_t net_wm_state;
   xcb_atom_t net_wm_state_hidden;
+  xcb_atom_t net_wm_state_maximized_vert;
+  xcb_atom_t net_wm_state_maximized_horz;
+  xcb_atom_t net_wm_state_fullscreen;
   xcb_atom_t net_wm_state_skip_taskbar;
   xcb_atom_t net_wm_state_demands_attention;
   xcb_atom_t net_wm_window_type;
@@ -73,6 +77,9 @@ XcbWindowTracker::XcbWindowTracker(QObject* parent)
     {&atoms_->net_wm_pid, "_NET_WM_PID"},
     {&atoms_->net_wm_state, "_NET_WM_STATE"},
     {&atoms_->net_wm_state_hidden, "_NET_WM_STATE_HIDDEN"},
+    {&atoms_->net_wm_state_maximized_vert, "_NET_WM_STATE_MAXIMIZED_VERT"},
+    {&atoms_->net_wm_state_maximized_horz, "_NET_WM_STATE_MAXIMIZED_HORZ"},
+    {&atoms_->net_wm_state_fullscreen, "_NET_WM_STATE_FULLSCREEN"},
     {&atoms_->net_wm_state_skip_taskbar, "_NET_WM_STATE_SKIP_TASKBAR"},
     {&atoms_->net_wm_state_demands_attention,
       "_NET_WM_STATE_DEMANDS_ATTENTION"},
@@ -294,6 +301,15 @@ bool XcbWindowTracker::ReadWindow(xcb_window_t window, WindowInfo* info) {
   info->title = net_name.isEmpty() ? QString::fromLocal8Bit(name)
                                    : QString::fromUtf8(net_name);
   info->minimized = states.contains(atoms_->net_wm_state_hidden);
+  info->maximized = states.contains(atoms_->net_wm_state_maximized_vert)
+    && states.contains(atoms_->net_wm_state_maximized_horz);
+  info->fullscreen = states.contains(atoms_->net_wm_state_fullscreen);
+  if (info->maximized || info->fullscreen) {
+    const QString screen = ScreenNameOf(window);
+    if (!screen.isEmpty()) {
+      info->screens = QStringList{screen};
+    }
+  }
 
   bool urgent = false;
   if (hints && xcb_get_property_value_length(hints.get()) >= 4) {
@@ -304,6 +320,34 @@ bool XcbWindowTracker::ReadWindow(xcb_window_t window, WindowInfo* info) {
     urgent || states.contains(atoms_->net_wm_state_demands_attention);
   info->active = window == active_;
   return true;
+}
+
+QString XcbWindowTracker::ScreenNameOf(xcb_window_t window) const {
+  XcbReply<xcb_get_geometry_reply_t> geometry(xcb_get_geometry_reply(conn_,
+    xcb_get_geometry(conn_, window), nullptr));
+  if (!geometry) {
+    return {};
+  }
+
+  XcbReply<xcb_translate_coordinates_reply_t> middle(
+    xcb_translate_coordinates_reply(conn_, xcb_translate_coordinates(conn_,
+      window, root_, static_cast<int16_t>(geometry->width / 2),
+      static_cast<int16_t>(geometry->height / 2)), nullptr));
+
+  if (!middle) {
+    return {};
+  }
+
+  for (const QScreen* screen : QGuiApplication::screens()) {
+    // Qt scales a screen's size, but not its position.
+    const QRect device(screen->geometry().topLeft(),
+      screen->size() * screen->devicePixelRatio());
+    if (device.contains(middle->dst_x, middle->dst_y)) {
+      return screen->name();
+    }
+  }
+
+  return {};
 }
 
 void XcbWindowTracker::UpdateWindow(xcb_window_t window) {

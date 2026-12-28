@@ -4,11 +4,30 @@
 
 #include <QGuiApplication>
 #include <QPointer>
+#include <QScreen>
 
 #include "absl/log/log.h"
 #include "src/dock/window_tracker/ext_window_capture.h"
 
 namespace dock {
+namespace {
+
+/// The name of the screen, or an empty string if Qt does not know it.
+QString ScreenNameOf(struct ::wl_output* output) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+  for (QScreen* screen : QGuiApplication::screens()) {
+    auto* wayland = screen->nativeInterface<QNativeInterface::QWaylandScreen>();
+    if (wayland != nullptr && wayland->output() == output) {
+      return screen->name();
+    }
+  }
+#else
+  Q_UNUSED(output);
+#endif
+  return {};
+}
+
+}  // namespace
 
 /// One foreign toplevel. Collects events until "done" commits them.
 class WlrToplevel : public QObject,
@@ -43,6 +62,8 @@ class WlrToplevel : public QObject,
   void zwlr_foreign_toplevel_handle_v1_state(wl_array* state) override {
     info_.active = false;
     info_.minimized = false;
+    info_.maximized = false;
+    info_.fullscreen = false;
     const auto* states = static_cast<const uint32_t*>(state->data);
     const size_t count = state->size / sizeof(uint32_t);
     for (size_t i = 0; i < count; ++i) {
@@ -50,8 +71,25 @@ class WlrToplevel : public QObject,
         info_.active = true;
       } else if (states[i] == state_minimized) {
         info_.minimized = true;
+      } else if (states[i] == state_maximized) {
+        info_.maximized = true;
+      } else if (states[i] == state_fullscreen) {
+        info_.fullscreen = true;
       }
     }
+  }
+
+  void zwlr_foreign_toplevel_handle_v1_output_enter(
+      struct ::wl_output* output) override {
+    const QString name = ScreenNameOf(output);
+    if (!name.isEmpty() && !info_.screens.contains(name)) {
+      info_.screens.append(name);
+    }
+  }
+
+  void zwlr_foreign_toplevel_handle_v1_output_leave(
+      struct ::wl_output* output) override {
+    info_.screens.removeAll(ScreenNameOf(output));
   }
 
   void zwlr_foreign_toplevel_handle_v1_parent(

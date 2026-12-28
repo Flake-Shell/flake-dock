@@ -47,6 +47,8 @@ class XcbWindowTracker : public WindowTracker,
   /// Re-reads one client. Returns false if it should not be on the taskbar.
   bool ReadWindow(xcb_window_t window, WindowInfo* info);
   void UpdateWindow(xcb_window_t window);
+  /// The name of the screen the middle of the window is on.
+  QString ScreenNameOf(xcb_window_t window) const;
   void SendRootMessage(xcb_window_t window, xcb_atom_t type, uint32_t d0,
     uint32_t d1 = 0, uint32_t d2 = 0);
 
