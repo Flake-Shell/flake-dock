@@ -60,6 +60,14 @@ find_package(Qt${QT_VERSION_MAJOR} QUIET COMPONENTS LinguistTools)
 add_subdirectory(lib/3rdparty/abseil-cpp EXCLUDE_FROM_ALL)
 add_subdirectory(cmake/material-color-utils EXCLUDE_FROM_ALL)
 
+# Only the desktop file lookup of dock-daemon: no daemon is built or run.
+add_library(DockAppInfo STATIC
+  lib/dock-daemon/src/app_info/app_info.cc
+)
+set_target_properties(DockAppInfo PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(DockAppInfo PUBLIC lib/dock-daemon)
+target_link_libraries(DockAppInfo PUBLIC PkgConfig::GIO)
+
 if(TARGET PkgConfig::WaylandClient AND NOT TARGET Wayland::Client)
   add_library(Wayland::Client INTERFACE IMPORTED)
   target_link_libraries(Wayland::Client INTERFACE PkgConfig::WaylandClient)
@@ -191,6 +199,7 @@ target_link_libraries(FlakeDock
   absl::log_initialize
   ${_LAYERSHELL_STATIC}
   MaterialColorUtils
+  DockAppInfo
 
   -Wl,-Bdynamic
   ${_LAYERSHELL_DYNAMIC}

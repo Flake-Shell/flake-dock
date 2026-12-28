@@ -12,12 +12,13 @@ typedef struct _GSettings GSettings;
 namespace dock {
 
 /**
- * @brief Dock preferences, backed by GSettings schemas when installed.
+ * @brief Dock preferences, kept in the dock's own configuration file.
  *
- * @details @c com.deepin.dde.dock holds the icon size and docked apps;
- *          @c com.deepin.dde.appearance holds the panel opacity.
- *          A missing schema is not an error: the defaults below apply and
- *          changes live only for the session.
+ * @details The icon size and docked apps are stored in
+ *          @c $XDG_CONFIG_HOME/FlakeShell/flake-dock.conf. Until they are set
+ *          there, they are read from @c com.deepin.dde.dock, which is never
+ *          written. The panel opacity follows @c com.deepin.dde.appearance.
+ *          A missing schema is not an error: the defaults below apply.
  */
 class DockSettings : public QObject {
   Q_OBJECT
@@ -49,8 +50,6 @@ class DockSettings : public QObject {
   void DockedAppsChanged();
 
  private:
-  static void OnDockKeyChanged(GSettings* settings, const char* key,
-    void* self);
   static void OnAppearanceKeyChanged(GSettings* settings, const char* key,
     void* self);
 
@@ -58,7 +57,6 @@ class DockSettings : public QObject {
   void ReadOpacity();
   void ReadDockedApps();
 
-  GSettings* dock_gsettings_ = nullptr;
   GSettings* appearance_gsettings_ = nullptr;
 
   int icon_size_ = kIconSizeMedium;

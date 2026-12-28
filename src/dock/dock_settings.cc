@@ -3,9 +3,17 @@
 // GLib headers use "signals" as an identifier: include them before Qt's.
 #include <gio/gio.h>
 
+#include "src/app_info/app_info.h"  // lib/dock-daemon
+
 #include "src/dock/dock_settings.h"
 
 #include <cstring>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include <QFileInfo>
+#include <QSettings>
 
 #include "absl/log/log.h"
 
@@ -19,9 +27,11 @@ constexpr char kKeyIconSize[] = "icon-size";
 constexpr char kKeyDockedApps[] = "docked-apps";
 constexpr char kKeyOpacity[] = "opacity";
 
-// The daemon stores docked apps as "/S@<desktop id without .desktop>".
-constexpr char kDockedAppPrefix[] = "/S@";
-constexpr char kDesktopSuffix[] = ".desktop";
+// The dock's own settings: $XDG_CONFIG_HOME/FlakeShell/flake-dock.conf.
+constexpr char kOrganization[] = "FlakeShell";
+constexpr char kApplication[] = "flake-dock";
+constexpr char kOwnIconSize[] = "Dock/IconSize";
+constexpr char kOwnDockedApps[] = "Dock/DockedApps";
 
 GSettings* OpenSettings(const char* schema_id, const char* required_key) {
   GSettingsSchemaSource* source = g_settings_schema_source_get_default();
@@ -45,40 +55,48 @@ GSettings* OpenSettings(const char* schema_id, const char* required_key) {
   return g_settings_new(schema_id);
 }
 
-QString DesktopIdFromEntry(const QString& entry) {
-  QString id = entry;
-  if (id.startsWith(QLatin1String(kDockedAppPrefix))) {
-    id.remove(0, std::strlen(kDockedAppPrefix));
-  }
-  if (!id.endsWith(QLatin1String(kDesktopSuffix))) {
-    id.append(QLatin1String(kDesktopSuffix));
-  }
-  return id;
+/// The desktop id of an entry of the DDE docked-apps key, which is a path
+/// with its directory shortened to a code such as "/S@".
+QString DesktopIdFromEntry(const char* entry) {
+  const std::string path = gxde::dock::UnzipDesktopPath(entry);
+  const std::shared_ptr<gxde::dock::AppInfo> app =
+    gxde::dock::AppInfo::FromFile(path);
+  return app != nullptr ? QString::fromStdString(app->id())
+    : QFileInfo(QString::fromStdString(path)).fileName();
 }
 
-QString EntryFromDesktopId(const QString& desktop_id) {
-  QString name = desktop_id;
-  if (name.endsWith(QLatin1String(kDesktopSuffix))) {
-    name.chop(std::strlen(kDesktopSuffix));
+/// Returns nothing for a key that was never set. An empty list also reads
+/// back as an invalid QVariant, so the value alone cannot tell.
+std::optional<QVariant> ReadOwn(const char* key) {
+  const QSettings settings{QLatin1String(kOrganization),
+    QLatin1String(kApplication)};
+  if (!settings.contains(QLatin1String(key))) {
+    return std::nullopt;
   }
-  return QLatin1String(kDockedAppPrefix) + name;
+  return settings.value(QLatin1String(key));
+}
+
+void WriteOwn(const char* key, const QVariant& value) {
+  QSettings settings{QLatin1String(kOrganization),
+    QLatin1String(kApplication)};
+  settings.setValue(QLatin1String(key), value);
+  settings.sync();
+  if (settings.status() != QSettings::NoError) {
+    LOG(WARNING) << "Cannot save " << key << " to "
+                 << settings.fileName().toStdString() << ".";
+  }
 }
 
 }  // namespace
 
 DockSettings::DockSettings(QObject* parent) : QObject(parent) {
-  dock_gsettings_ = OpenSettings(kDockSchema, kKeyDockedApps);
   appearance_gsettings_ = OpenSettings(kAppearanceSchema, kKeyOpacity);
 
   ReadIconSize();
   ReadOpacity();
   ReadDockedApps();
 
-  // Qt runs on the GLib main loop on Linux, so these fire without extra work.
-  if (dock_gsettings_ != nullptr) {
-    g_signal_connect(dock_gsettings_, "changed",
-      G_CALLBACK(&DockSettings::OnDockKeyChanged), this);
-  }
+  // Qt runs on the GLib main loop on Linux, so this fires without extra work.
   if (appearance_gsettings_ != nullptr) {
     g_signal_connect(appearance_gsettings_, "changed",
       G_CALLBACK(&DockSettings::OnAppearanceKeyChanged), this);
@@ -86,20 +104,9 @@ DockSettings::DockSettings(QObject* parent) : QObject(parent) {
 }
 
 DockSettings::~DockSettings() {
-  for (GSettings* settings : {dock_gsettings_, appearance_gsettings_}) {
-    if (settings != nullptr) {
-      g_signal_handlers_disconnect_by_data(settings, this);
-      g_object_unref(settings);
-    }
-  }
-}
-
-void DockSettings::OnDockKeyChanged(GSettings*, const char* key, void* self) {
-  auto* that = static_cast<DockSettings*>(self);
-  if (std::strcmp(key, kKeyIconSize) == 0) {
-    that->ReadIconSize();
-  } else if (std::strcmp(key, kKeyDockedApps) == 0) {
-    that->ReadDockedApps();
+  if (appearance_gsettings_ != nullptr) {
+    g_signal_handlers_disconnect_by_data(appearance_gsettings_, this);
+    g_object_unref(appearance_gsettings_);
   }
 }
 
@@ -111,14 +118,17 @@ void DockSettings::OnAppearanceKeyChanged(GSettings*, const char* key,
 }
 
 void DockSettings::ReadIconSize() {
-  if (dock_gsettings_ == nullptr) {
-    return;
+  int size = ReadOwn(kOwnIconSize).value_or(0).toInt();
+  if (size <= 0) {
+    // Never set in this dock: start from the DDE setting, if there is one.
+    GSettings* dde = OpenSettings(kDockSchema, kKeyIconSize);
+    if (dde != nullptr) {
+      size = static_cast<int>(g_settings_get_uint(dde, kKeyIconSize));
+      g_object_unref(dde);
+    }
   }
-  const int size = static_cast<int>(
-    g_settings_get_uint(dock_gsettings_, kKeyIconSize));
-  if (size > 0 && size != icon_size_) {
+  if (size > 0) {
     icon_size_ = size;
-    emit IconSizeChanged();
   }
 }
 
@@ -135,35 +145,33 @@ void DockSettings::ReadOpacity() {
 }
 
 void DockSettings::ReadDockedApps() {
-  if (dock_gsettings_ == nullptr) {
+  const std::optional<QVariant> own = ReadOwn(kOwnDockedApps);
+  if (own.has_value()) {
+    docked_apps_ = own->toStringList();
     return;
   }
-  gchar** entries = g_settings_get_strv(dock_gsettings_, kKeyDockedApps);
-  QStringList apps;
+  // Never set in this dock: start from the apps of the DDE dock, if any.
+  GSettings* dde = OpenSettings(kDockSchema, kKeyDockedApps);
+  if (dde == nullptr) {
+    return;
+  }
+  gchar** entries = g_settings_get_strv(dde, kKeyDockedApps);
   for (gchar** it = entries; it != nullptr && *it != nullptr; ++it) {
-    const QString id = DesktopIdFromEntry(QString::fromUtf8(*it));
-    if (!apps.contains(id)) {
-      apps.append(id);
+    const QString id = DesktopIdFromEntry(*it);
+    if (!docked_apps_.contains(id)) {
+      docked_apps_.append(id);
     }
   }
   g_strfreev(entries);
-
-  if (apps != docked_apps_) {
-    docked_apps_ = apps;
-    emit DockedAppsChanged();
-  }
+  g_object_unref(dde);
 }
 
 void DockSettings::SetIconSize(int size) {
   if (size <= 0 || size == icon_size_) {
     return;
   }
-  if (dock_gsettings_ != nullptr) {
-    g_settings_set_uint(dock_gsettings_, kKeyIconSize,
-      static_cast<guint>(size));
-    return;
-  }
   icon_size_ = size;
+  WriteOwn(kOwnIconSize, size);
   emit IconSizeChanged();
 }
 
@@ -171,22 +179,8 @@ void DockSettings::SetDockedApps(const QStringList& desktop_ids) {
   if (desktop_ids == docked_apps_) {
     return;
   }
-  if (dock_gsettings_ != nullptr) {
-    QList<QByteArray> storage;
-    storage.reserve(desktop_ids.size());
-    for (const QString& id : desktop_ids) {
-      storage.append(EntryFromDesktopId(id).toUtf8());
-    }
-    QList<const gchar*> strv;
-    strv.reserve(storage.size() + 1);
-    for (const QByteArray& entry : storage) {
-      strv.append(entry.constData());
-    }
-    strv.append(nullptr);
-    g_settings_set_strv(dock_gsettings_, kKeyDockedApps, strv.constData());
-    return;
-  }
   docked_apps_ = desktop_ids;
+  WriteOwn(kOwnDockedApps, desktop_ids);
   emit DockedAppsChanged();
 }
 
