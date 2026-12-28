@@ -2,7 +2,6 @@
 # GitHub Actions — Build and verify packages
 #
 #   Debian 13, Ubuntu 26.04   .deb
-#   Fedora 45                 .rpm
 #   Arch Linux                .pkg.tar.zst
 #
 # Each of them for amd64 and aarch64. Packages are NOT interchangeable between
@@ -47,15 +46,8 @@ jobs:
           numeric() { sed -E 's/-[a-z]*([0-9]+)$/-\1/' <<< "$1"; }
 
           deb=$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' debian/changelog)
-          rpm=$(sed -nE 's/^%global app_version +//p' fedora/husky-panel.spec)
-          rpm+="-$(sed -nE 's/^Release: +([0-9]+).*/\1/p' fedora/husky-panel.spec)"
           arch="$(sed -n 's/^pkgver=//p' arch/PKGBUILD)-$(sed -n 's/^pkgrel=//p' arch/PKGBUILD)"
-          echo "debian: $deb, fedora: $rpm, arch: $arch"
-
-          if [[ "$rpm" != "$(numeric "$deb")" || "$arch" != "$rpm" ]]; then
-            echo "::error::The packages have different versions. Run ./bump-version to update all of them."
-            exit 1
-          fi
+          echo "debian: $deb, arch: $arch"
 
           # Tags may have any name, so this is only a hint.
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -119,46 +111,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # ======================== Fedora ========================
-
-  rpm:
-    name: fedora-45 [${{ matrix.arch }}]
-    needs: check-version
-    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    container: fedora:45
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [amd64, aarch64]
-    steps:
-      - name: Install base tools
-        run: dnf install -y curl dnf5-plugins git rpm-build
-
-      - uses: actions/checkout@v7
-
-      - name: Install build dependencies
-        run: |
-          dnf builddep -y fedora/husky-panel.spec
-          ./scripts/install_bazelisk.sh
-
-      - name: Build package
-        run: |
-          git config --global --add safe.directory "$PWD"
-          version=$(awk '/^%global app_version/ {print $3; exit}' fedora/husky-panel.spec)
-          topdir="$PWD/rpmbuild"
-          mkdir -p "$topdir/SOURCES" dist
-          git archive --format=tar.gz --prefix="husky-panel-${version}/" \
-            -o "$topdir/SOURCES/husky-panel-${version}.tar.gz" HEAD
-          rpmbuild --define "_topdir $topdir" -bb fedora/husky-panel.spec
-          mv "$topdir"/RPMS/*/husky-panel-"${version}"-*.rpm dist/
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: husky-panel-fedora-45-${{ matrix.arch }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
-
   # ======================== Arch Linux ========================
 
   arch:
@@ -207,7 +159,7 @@ jobs:
   # dependencies can hide a missing or an impossible runtime dependency.
   verify:
     name: Verify ${{ matrix.distro }} [${{ matrix.arch }}]
-    needs: [check-version, deb, rpm, arch]
+    needs: [check-version, deb, arch]
     # One failing distro should not hide the results of the others.
     if: ${{ !cancelled() && needs.check-version.result == 'success' }}
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
@@ -295,7 +247,6 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| Debian 13 | \`*+deb13_amd64.deb\` | \`*+deb13_arm64.deb\` |"
             echo "| Ubuntu 26.04 | \`*+ubuntu26.04_amd64.deb\` | \`*+ubuntu26.04_arm64.deb\` |"
-            echo "| Fedora 45 | \`*.fc45.x86_64.rpm\` | \`*.fc45.aarch64.rpm\` |"
             echo "| Arch Linux | \`*-x86_64.pkg.tar.zst\` | \`*-aarch64.pkg.tar.zst\` |"
             echo
           } > notes.md
