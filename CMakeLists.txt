@@ -1,8 +1,6 @@
-# FlakeDock - Material Design 3 floating dock (windows & previews only)
-
 cmake_minimum_required(VERSION 3.16)
 
-project(FlakeDock VERSION 1.0.0 LANGUAGES CXX C)
+project(FlakeDock VERSION 1.1.0 LANGUAGES CXX C)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -115,6 +113,8 @@ set(DOCK_SOURCES
   src/dock/window_tracker/xcb_window_tracker.cc
   src/dock/window_tracker/wlr_window_tracker.h
   src/dock/window_tracker/wlr_window_tracker.cc
+  src/dock/window_tracker/kywc_pids.h
+  src/dock/window_tracker/kywc_pids.cc
   src/dock/window_tracker/ext_window_capture.h
   src/dock/window_tracker/ext_window_capture.cc
   src/dock/window_thumbnail.h
@@ -192,6 +192,7 @@ qt6_generate_wayland_protocol_client_sources(FlakeDock
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-image-copy-capture-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/kde-blur.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/lib/dock-daemon/protocols/kywc-toplevel-v1.xml
 )
 
 target_link_libraries(FlakeDock

@@ -2,12 +2,19 @@
 
 #include "src/dock/window_tracker/wlr_window_tracker.h"
 
+#include <signal.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstring>
+
 #include <QGuiApplication>
 #include <QPointer>
 #include <QScreen>
 
 #include "absl/log/log.h"
 #include "src/dock/window_tracker/ext_window_capture.h"
+#include "src/dock/window_tracker/kywc_pids.h"
 
 namespace dock {
 namespace {
@@ -123,7 +130,8 @@ void WlrToplevelManager::zwlr_foreign_toplevel_manager_v1_toplevel(
 WlrWindowTracker::WlrWindowTracker(QObject* parent)
     : WindowTracker(parent),
       manager_(new WlrToplevelManager()),
-      capture_(new ExtWindowCapture(this)) {
+      capture_(new ExtWindowCapture(this)),
+      pids_(new KywcPids(this)) {
   manager_->setParent(this);
   connect(capture_, &ExtWindowCapture::AvailableChanged, this,
     &WindowTracker::CanCaptureChanged);
@@ -196,6 +204,21 @@ void WlrWindowTracker::Minimize(WindowId id) {
 void WlrWindowTracker::Close(WindowId id) {
   if (WlrToplevel* toplevel = toplevels_.value(id)) {
     toplevel->close();
+  }
+}
+
+bool WlrWindowTracker::CanForceQuit(WindowId id) const {
+  return !pids_->PidsOf(windows_.value(id).app_ids.value(0)).isEmpty();
+}
+
+void WlrWindowTracker::ForceQuit(WindowId id) {
+  const QString app_id = windows_.value(id).app_ids.value(0);
+  for (quint32 pid : pids_->PidsOf(app_id)) {
+    if (pid != static_cast<quint32>(getpid()) &&
+        kill(static_cast<pid_t>(pid), SIGKILL) != 0 && errno != ESRCH) {
+      LOG(WARNING) << "Cannot kill " << app_id.toStdString() << " (" << pid
+                   << "): " << std::strerror(errno);
+    }
   }
 }
 

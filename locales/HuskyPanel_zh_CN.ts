@@ -93,27 +93,36 @@
 <context>
     <name>AppItem</name>
     <message>
-        <location filename="../res/interfaces/dock/AppItem.qml" line="237"/>
         <source>Open new window</source>
-        <translation>打开新窗口</translation>
+        <translation type="vanished">打开新窗口</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/AppItem.qml" line="237"/>
+        <location filename="../res/interfaces/dock/AppItem.qml" line="259"/>
         <source>Open</source>
         <translation>打开</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/AppItem.qml" line="242"/>
+        <location filename="../res/interfaces/dock/AppItem.qml" line="275"/>
         <source>Undock</source>
         <translation>移除驻留</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/AppItem.qml" line="242"/>
+        <location filename="../res/interfaces/dock/AppItem.qml" line="275"/>
         <source>Dock</source>
         <translation>驻留</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/AppItem.qml" line="246"/>
+        <location filename="../res/interfaces/dock/AppItem.qml" line="279"/>
+        <source>All Windows</source>
+        <translation>所有窗口</translation>
+    </message>
+    <message>
+        <location filename="../res/interfaces/dock/AppItem.qml" line="285"/>
+        <source>Force Quit</source>
+        <translation>强制退出</translation>
+    </message>
+    <message>
+        <location filename="../res/interfaces/dock/AppItem.qml" line="291"/>
         <source>Close All</source>
         <translation>关闭所有</translation>
     </message>
@@ -471,22 +480,22 @@
         <translation type="vanished">高效模式</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/Dock.qml" line="246"/>
+        <location filename="../res/interfaces/dock/Dock.qml" line="330"/>
         <source>Size</source>
         <translation>大小</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/Dock.qml" line="248"/>
+        <location filename="../res/interfaces/dock/Dock.qml" line="332"/>
         <source>Large</source>
         <translation>大</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/Dock.qml" line="253"/>
+        <location filename="../res/interfaces/dock/Dock.qml" line="337"/>
         <source>Medium</source>
         <translation>中</translation>
     </message>
     <message>
-        <location filename="../res/interfaces/dock/Dock.qml" line="258"/>
+        <location filename="../res/interfaces/dock/Dock.qml" line="342"/>
         <source>Small</source>
         <translation>小</translation>
     </message>

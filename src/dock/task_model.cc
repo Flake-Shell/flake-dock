@@ -501,6 +501,72 @@ void TaskModel::closeAll(int row) {
   }
 }
 
+QVariantList TaskModel::actionsOf(int row) const {
+  QVariantList list;
+  if (row < 0 || row >= Count() || entries_[row].desktop_id.isEmpty()) {
+    return list;
+  }
+
+  GDesktopAppInfo* app =
+    g_desktop_app_info_new(entries_[row].desktop_id.toUtf8().constData());
+  if (app == nullptr) {
+    return list;
+  }
+
+  for (const gchar* const* it = g_desktop_app_info_list_actions(app);
+       *it != nullptr; ++it) {
+    gchar* name = g_desktop_app_info_get_action_name(app, *it);
+    if (name != nullptr) {
+      list.append(QVariantMap{
+        {QStringLiteral("id"), QString::fromUtf8(*it)},
+        {QStringLiteral("name"), QString::fromUtf8(name)},
+      });
+      g_free(name);
+    }
+  }
+
+  g_object_unref(app);
+  return list;
+}
+
+void TaskModel::launchAction(int row, const QString& action) {
+  if (row < 0 || row >= Count() || entries_[row].desktop_id.isEmpty()) {
+    return;
+  }
+
+  GDesktopAppInfo* app =
+    g_desktop_app_info_new(entries_[row].desktop_id.toUtf8().constData());
+  if (app == nullptr) {
+    return;
+  }
+
+  GAppLaunchContext* context = g_app_launch_context_new();
+  g_desktop_app_info_launch_action(app, action.toUtf8().constData(), context);
+  g_object_unref(context);
+  g_object_unref(app);
+}
+
+bool TaskModel::canForceQuit(int row) const {
+  if (row < 0 || row >= Count()) {
+    return false;
+  }
+
+  const QList<WindowId>& windows = entries_[row].windows;
+  return std::any_of(windows.begin(), windows.end(),
+    [this](WindowId id) { return tracker_->CanForceQuit(id); });
+}
+
+void TaskModel::forceQuit(int row) {
+  if (row < 0 || row >= Count()) {
+    return;
+  }
+
+  const QList<WindowId> windows = entries_[row].windows;
+  for (WindowId id : windows) {
+    tracker_->ForceQuit(id);
+  }
+}
+
 void TaskModel::setDocked(int row, bool docked) {
   if (row < 0 || row >= Count() || entries_[row].desktop_id.isEmpty()) {
     return;

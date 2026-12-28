@@ -52,6 +52,9 @@ class WindowTracker : public QObject {
   virtual void Minimize(WindowId id) = 0;
   virtual void Close(WindowId id) = 0;
 
+  virtual bool CanForceQuit(WindowId) const { return false; }
+  virtual void ForceQuit(WindowId) {}
+
   /// Whether RequestCapture can deliver window contents at all.
   virtual bool CanCapture() const { return false; }
   /**

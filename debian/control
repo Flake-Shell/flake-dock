@@ -1,7 +1,7 @@
-Source: husky-panel
+Source: flake-dock
 Section: utils
 Priority: optional
-Maintainer: MarcusPy827 <marcus.peng.2005@gmail.com>
+Maintainer: CharOfString <root@charofstring.cc>
 Build-Depends: debhelper-compat (= 13),
  cmake,
  build-essential,
@@ -24,7 +24,7 @@ Build-Depends: debhelper-compat (= 13),
  libpulse-dev,
  libxcb1-dev
 Standards-Version: 4.6.2
-Homepage: https://github.com/MarcusPy827/Husky-Panel
+Homepage: https://github.com/Flake-Shell/flake-dock
 Rules-Requires-Root: no
 
 Package: husky-panel
@@ -40,7 +40,4 @@ Depends: ${shlibs:Depends},
  qml6-module-qtquick-window,
  libkf6service-bin
 Recommends: gnome-menus
-Description: A monolithic bar for Linux desktop
- HuskyPanel is a shell bar panel for Linux Wayland sessions, built with Qt 6
- and QML to deliver a Material Design 3 styled UI. Currently targeting KDE
- Plasma 6 / KWin.
+Description: Dock for Flake Shell.

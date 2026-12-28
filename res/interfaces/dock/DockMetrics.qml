@@ -79,6 +79,7 @@ QtObject {
   readonly property int tipDelay: 450
   readonly property int tipSwitchDelay: 50
   readonly property int previewHideDelay: 280
+  readonly property int previewUnusedDelay: 3000
 
   // Smart hide.
   readonly property int revealDelay: 200

@@ -400,6 +400,16 @@ void XcbWindowTracker::Close(WindowId id) {
     XCB_CURRENT_TIME, kSourcePager);
 }
 
+void XcbWindowTracker::ForceQuit(WindowId id) {
+  const auto window = static_cast<xcb_window_t>(id);
+  if (conn_ == nullptr || !windows_.contains(window)) {
+    return;
+  }
+
+  xcb_kill_client(conn_, window);
+  xcb_flush(conn_);
+}
+
 namespace {
 
 /// Turns a ZPixmap image of the given depth into a QImage it owns.

@@ -64,6 +64,10 @@ class TaskModel : public QAbstractListModel {
   /// Starts another instance, whatever is running.
   Q_INVOKABLE void launch(int row);
   Q_INVOKABLE void closeAll(int row);
+  Q_INVOKABLE QVariantList actionsOf(int row) const;
+  Q_INVOKABLE void launchAction(int row, const QString& action);
+  Q_INVOKABLE bool canForceQuit(int row) const;
+  Q_INVOKABLE void forceQuit(int row);
   Q_INVOKABLE void setDocked(int row, bool docked);
   /// The row of the entry with the key, or -1.
   Q_INVOKABLE int rowOf(const QString& key) const { return RowOfKey(key); }

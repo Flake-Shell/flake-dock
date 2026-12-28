@@ -33,6 +33,8 @@ class XcbWindowTracker : public WindowTracker,
   void Activate(WindowId id) override;
   void Minimize(WindowId id) override;
   void Close(WindowId id) override;
+  bool CanForceQuit(WindowId) const override { return conn_ != nullptr; }
+  void ForceQuit(WindowId id) override;
   bool CanCapture() const override { return conn_ != nullptr; }
   void RequestCapture(WindowId id, const QSize& max_size) override;
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
+import QtQml
 
 // One app/window entry in the Material Design 3 dock.
 Item {
@@ -124,6 +125,8 @@ Item {
     onMiddleClicked: root.taskModel.launch(root.index)
     onRightClicked: {
       root.hidePreview()
+      menu.actions = root.taskModel.actionsOf(root.index)
+      menu.canForceQuit = root.taskModel.canForceQuit(root.index)
       menu.openAt(area, area.mouseX, area.mouseY)
     }
     onHoverHeld: {
@@ -208,6 +211,15 @@ Item {
     onTriggered: root.hidePreview()
   }
 
+  Timer {
+    id: previewUnusedTimer
+    interval: root.metrics.previewUnusedDelay
+    onTriggered: {
+      if (!root.previewHeld)
+        root.hidePreview()
+    }
+  }
+
   DropArea {
     anchors.fill: parent
     onEntered: (drag) => {
@@ -229,17 +241,53 @@ Item {
   DockMenu {
     id: menu
     onOpened: root.metrics.menuOpen = true
-    onClosed: root.metrics.menuOpen = false
+    onClosed: {
+      root.metrics.menuOpen = false
+      if (showWindows) {
+        showWindows = false
+        root.showPreview()
+        previewUnusedTimer.restart()
+      }
+    }
+
+    property var actions: []
+    property bool canForceQuit: false
+    property bool showWindows: false
 
     DockMenuItem {
-      text: root.running ? qsTr("Open new window") : qsTr("Open")
+      text: qsTr("Open")
       onTriggered: root.taskModel.launch(root.index)
+    }
+
+    Instantiator {
+      model: menu.actions
+      delegate: DockMenuItem {
+        required property var modelData
+        text: modelData.name
+        onTriggered: root.taskModel.launchAction(root.index, modelData.id)
+      }
+      onObjectAdded: (index, object) => menu.insertItem(index + 1, object)
+      onObjectRemoved: (index, object) => menu.removeItem(object)
     }
     DockMenuSeparator {}
     DockMenuItem {
       text: root.docked ? qsTr("Undock") : qsTr("Dock")
       onTriggered: root.taskModel.setDocked(root.index, !root.docked)
     }
+    DockMenuItem {
+      text: qsTr("All Windows")
+      visible: root.running
+      height: root.running ? implicitHeight : 0
+      onTriggered: menu.showWindows = true
+    }
+
+    DockMenuItem {
+      text: qsTr("Force Quit")
+      visible: menu.canForceQuit
+      height: menu.canForceQuit ? implicitHeight : 0
+      onTriggered: root.taskModel.forceQuit(root.index)
+    }
+
     DockMenuItem {
       text: qsTr("Close All")
       visible: root.running

@@ -13,6 +13,7 @@ namespace dock {
 
 class WlrToplevel;
 class ExtWindowCapture;
+class KywcPids;
 
 /// Binds the zwlr_foreign_toplevel_manager_v1 global.
 class WlrToplevelManager
@@ -47,6 +48,8 @@ class WlrWindowTracker : public WindowTracker {
   void Activate(WindowId id) override;
   void Minimize(WindowId id) override;
   void Close(WindowId id) override;
+  bool CanForceQuit(WindowId id) const override;
+  void ForceQuit(WindowId id) override;
   bool CanCapture() const override;
   void RequestCapture(WindowId id, const QSize& max_size) override;
 
@@ -57,6 +60,7 @@ class WlrWindowTracker : public WindowTracker {
 
   WlrToplevelManager* manager_ = nullptr;
   ExtWindowCapture* capture_ = nullptr;
+  KywcPids* pids_ = nullptr;
   WindowId next_id_ = 1;
   QHash<WindowId, WlrToplevel*> toplevels_;
   /// Toplevels currently reported through WindowUpdated.
