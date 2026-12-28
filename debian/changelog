@@ -1,45 +1,5 @@
-husky-panel (1.0.1-1) stable; urgency=high
-  * Fixed the issue that caused crash by module `Chameleon` is NOT found on some GXDE installations.
-  * Added *Post Installation Manual for Running Husky Panel on GXDE*
-  * Fixed keyboard focus issue on XOrg sessions.
-  * Fixed the alignment issue of the day of the week and date on calendar.
-  * Fixed the menu height overflow problem.
- -- CharOfString <root@charofstring.cc>  Tue, 21 Apr 2026 04:03:47 -5000
-
-husky-panel (1.0.0-1) unstable; urgency=medium
-
-  * Implemented a battery manager.
-  * Added a "About System" page in the config panel.
-  * Fixed minor mistake on network manager flyout.
-  * Fixed focus/keyboard issue on XOrg session.
-  * Fixed App Indicator issue on some XOrg sessions.
-  * Implemented a network manager.
-  * Implemented a bluetooth control panel.
-  * Fixed main window translation missing issue.
-  * Implemented a volume control panel.
-  * Added an exit panel button.
-  * Added Xorg session support.
-  * Fixed the month format issue under EN_US translation in calendar.
-  * Added a config panel with backend for reading/writing config.
-  * Implemented tray icon fold feature.
-  * Added missing translations to the session options.
-  * Added more QML animations to the side menu bar.
-  * Redo the ripple and clip effects of AppIndicator.
-  * Added wlroots WM support for AppIndicator.
-
- -- CharOfString <root@charofstring.cc>  Fri, 17 Apr 2026 00:00:00 +0000
-
-husky-panel (0.9.4-1) unstable; urgency=medium
-
-  * Re-implemented all elements w/ QML.
-  * Made a brand new calendar flyout.
-  * Enhanced AppDrawer style.
-  * Added tons of animations to the status bar, application drawer, and calendar.
-
- -- CharOfString <root@charofstring.cc>  Wed, 01 Apr 2026 00:00:00 +0000
-
-husky-panel (0.9.3-1) unstable; urgency=low
+husky-panel (1.1.0-flake1) unstable; urgency=low
 
   * Initial packaging.
 
- -- CharOfString <root@charofstring.cc>  Tue, 10 Mar 2026 00:00:00 +0000
+ -- CharOfString <root@charofstring.cc>  Mon, 28 Dec 2026 02:51:49 -0600
