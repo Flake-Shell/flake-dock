@@ -2,7 +2,7 @@
 
 pkgname=flake-dock
 pkgver=1.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Dock for FlakeShell"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Flake-Shell/flake-dock"
